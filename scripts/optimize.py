@@ -1,7 +1,23 @@
 """Build a lossless preview without modifying the live index."""
-import base64, hashlib, re
+import base64, hashlib, re, json
 from pathlib import Path
 from collections import Counter
+
+def dimensions(raw):
+    p=12
+    while p+8<=len(raw):
+        kind=raw[p:p+4]
+        n=int.from_bytes(raw[p+4:p+8],"little")
+        b=raw[p+8:p+8+n]
+        if kind==b"VP8X" and len(b)>=10:
+            return [1+int.from_bytes(b[4:7],"little"),1+int.from_bytes(b[7:10],"little")]
+        if kind==b"VP8L" and len(b)>=5 and b[0]==47:
+            v=int.from_bytes(b[1:5],"little")
+            return [1+(v&16383),1+((v>>14)&16383)]
+        if kind==b"VP8 " and len(b)>=10 and b[3:6]==b"\x9d\x01\x2a":
+            return [int.from_bytes(b[6:8],"little")&16383,int.from_bytes(b[8:10],"little")&16383]
+        p+=8+n+(n%2)
+    return None
 
 def main():
     source=Path("index.html").read_text(encoding="utf-8")
@@ -10,6 +26,7 @@ def main():
     assets.mkdir(parents=True,exist_ok=True)
     pattern=re.compile(r"data:image/webp;base64,([A-Za-z0-9+/=]+)")
     counts=Counter()
+    sizes={}
     frequencies=Counter(m[0] for m in pattern.finditer(source))
     budget=20*1024*1024
     base_size=len(pattern.sub("assets/"+"0"*64+".webp",source).encode())
@@ -27,12 +44,20 @@ def main():
             raise ValueError("Invalid WebP")
         name=hashlib.sha256(raw).hexdigest()+".webp"
         counts[name]+=1
+        size=dimensions(raw)
+        if size and all(size): sizes[name]=size
         target=assets/name
         if not target.exists(): target.write_bytes(raw)
         assert target.read_bytes()==raw
         return "assets/"+name
     result=pattern.sub(replace,source)
     assert counts and len(result)<len(source)
+    # Apply intrinsic aspect ratios before external image metadata arrives.
+    css="".join('img[src$="/'+name+'"],img[src="assets/'+name+'"]{aspect-ratio:auto '+str(w)+' / '+str(h)+';}' for name,(w,h) in sizes.items())
+    style="<style id='asset-intrinsic-ratios'>"+css+"</style>"
+    result,n=re.subn(r"</head\s*>",lambda m:style+m[0],result,count=1,flags=re.I)
+    assert n==1
+    print(f"External images with intrinsic ratios: {len(sizes)}")
     assert len(result.encode()) < 25*1024*1024
     (out/"_headers").write_text("/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n",encoding="utf-8")
     print(f"Inline image references: {sum(frequencies[u] for u in inline)}")
