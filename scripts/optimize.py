@@ -55,6 +55,33 @@ def main():
     # Apply intrinsic aspect ratios before external image metadata arrives.
     css="".join('img[src$="/'+name+'"],img[src="assets/'+name+'"]{aspect-ratio:auto '+str(w)+' / '+str(h)+';}' for name,(w,h) in sizes.items())
     style="<style id='asset-intrinsic-ratios'>"+css+"</style>"
+    # Set intrinsic dimensions as soon as dynamic image elements are inserted.
+    runtime="""<script>
+    (() => {
+      const sizes = """+json.dumps(sizes,separators=(",",":"))+""";
+      function prepare(img) {
+        const key=(img.getAttribute('src')||'').split('/').pop();
+        const size=sizes[key];
+        if (!size) return;
+        if (!img.hasAttribute('width') && !img.hasAttribute('height')) {
+          img.setAttribute('width',size[0]);
+          img.setAttribute('height',size[1]);
+
+        }
+      }
+      new MutationObserver(records => {
+        for (const r of records) {
+          if (r.type==='attributes') prepare(r.target);
+          else for (const node of r.addedNodes) {
+            if (node.nodeType!==1) continue;
+            if (node.matches('img')) prepare(node);
+            node.querySelectorAll('img').forEach(prepare);
+          }
+        }
+      }).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['src']});
+    })();
+    </script>"""
+    style+=runtime
     result,n=re.subn(r"</head\s*>",lambda m:style+m[0],result,count=1,flags=re.I)
     assert n==1
     print(f"External images with intrinsic ratios: {len(sizes)}")
