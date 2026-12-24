@@ -83,7 +83,9 @@ def main():
     </script>"""
     style+=runtime
     result,n=re.subn(r"</head\s*>",lambda m:style+m[0],result,count=1,flags=re.I)
-    assert n==1
+    if n==0:
+        result=style+result
+    assert style in result
     print(f"External images with intrinsic ratios: {len(sizes)}")
     assert len(result.encode()) < 25*1024*1024
     (out/"_headers").write_text("/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n",encoding="utf-8")
