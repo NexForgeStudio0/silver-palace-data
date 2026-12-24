@@ -1,0 +1,19 @@
+name: Build optimized preview
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - scripts/optimize.py
+      - .github/workflows/optimize.yml
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python scripts/optimize.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: optimized-preview
+          path: optimized/
