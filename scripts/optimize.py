@@ -52,41 +52,15 @@ def main():
         return "assets/"+name
     result=pattern.sub(replace,source)
     assert counts and len(result)<len(source)
-    # Apply intrinsic aspect ratios before external image metadata arrives.
-    css="".join('img[src$="/'+name+'"],img[src="assets/'+name+'"]{aspect-ratio:auto '+str(w)+' / '+str(h)+';}' for name,(w,h) in sizes.items())
-    style="<style id='asset-intrinsic-ratios'>"+css+"</style>"
-    # Set intrinsic dimensions as soon as dynamic image elements are inserted.
-    runtime="""<script>
-    (() => {
-      const sizes = """+json.dumps(sizes,separators=(",",":"))+""";
-      function prepare(img) {
-        const key=(img.getAttribute('src')||'').split('/').pop();
-        const size=sizes[key];
-        if (!size) return;
-        if (!img.hasAttribute('width') && !img.hasAttribute('height')) {
-          img.setAttribute('width',size[0]);
-          img.setAttribute('height',size[1]);
-
-        }
-      }
-      new MutationObserver(records => {
-        for (const r of records) {
-          if (r.type==='attributes') prepare(r.target);
-          else for (const node of r.addedNodes) {
-            if (node.nodeType!==1) continue;
-            if (node.matches('img')) prepare(node);
-            node.querySelectorAll('img').forEach(prepare);
-          }
-        }
-      }).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['src']});
-    })();
-    </script>"""
-    style+=runtime
-    result,n=re.subn(r"</head\s*>",lambda m:style+m[0],result,count=1,flags=re.I)
-    if n==0:
-        result=style+result
-    assert style in result
-    print(f"External images with intrinsic ratios: {len(sizes)}")
+    # The application lives inside escaped iframe srcdoc documents.
+    import html
+    old="const show=k=>{im.src=pair[k];im.alt=name+"
+    new="const show=k=>{const url=pair[k];const key=url.split('/').pop();const dims=("+json.dumps(sizes,separators=(",",":"))+")[key];im.style.visibility='hidden';if(dims){im.style.aspectRatio=dims[0]+' / '+dims[1];}im.src=url;const reveal=()=>{if(im.src===new URL(url,document.baseURI).href)im.style.visibility='visible';};im.decode().then(reveal,reveal);im.alt=name+"
+    old=html.escape(old,quote=True)
+    new=html.escape(new,quote=True)
+    assert result.count(old)==1, "Motive renderer not found"
+    result=result.replace(old,new,1)
+    print("Motive detail renderer patched")
     assert len(result.encode()) < 25*1024*1024
     (out/"_headers").write_text("/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n",encoding="utf-8")
     print(f"Inline image references: {sum(frequencies[u] for u in inline)}")
