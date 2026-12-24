@@ -1,8 +1,11 @@
 name: Build optimized preview
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '37 * * * *'
   push:
     paths:
+      - index.html
       - scripts/optimize.py
       - .github/workflows/optimize.yml
 permissions:
@@ -43,6 +46,19 @@ jobs:
               for viewport in ({"width":1440,"height":900},{"width":390,"height":844}):
                   check(browser, viewport)
               browser.close()
+          PY
+      - name: Verify optimized asset integrity
+        run: |
+          python - <<'PY'
+          import hashlib, re
+          from pathlib import Path
+          root = Path('optimized')
+          html = (root/'index.html').read_text()
+          assert len(html.encode()) < 25*1024*1024
+          for name in set(re.findall(r'assets/([a-f0-9]{64}\.webp)', html)):
+              data = (root/'assets'/name).read_bytes()
+              assert hashlib.sha256(data).hexdigest() == name[:-5], name
+          print('Asset integrity passed')
           PY
       - uses: actions/upload-artifact@v4
         with:
