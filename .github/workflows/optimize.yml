@@ -34,7 +34,7 @@ jobs:
                   assert not errors, errors
                   snapshots.append((page.title(), page.locator("img").count(), page.locator("body").inner_text()))
                   if viewport["width"] == 1440:
-                      print("Navigation candidates:", page.locator("nav button, nav a, [role=tab]").all_text_contents())
+                      print("Navigation candidates:", page.locator("button, a, [role=button], [onclick], [data-tab]").evaluate_all("(els) => els.filter(e => e.getBoundingClientRect().width && e.getBoundingClientRect().height).slice(0,100).map(e => ({tag:e.tagName,text:e.innerText?.trim().slice(0,80),id:e.id,cls:String(e.className).slice(0,100)}))"))
                   page.close()
               assert snapshots[0] == snapshots[1], "Initial page differs"
               print("Initial page parity passed:", viewport)
