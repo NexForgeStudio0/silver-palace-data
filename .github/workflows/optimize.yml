@@ -21,19 +21,25 @@ jobs:
           python -m http.server 8765 > /tmp/preview-server.log 2>&1 &
           python - <<'PY'
           from playwright.sync_api import sync_playwright
+          def check(browser, viewport):
+              snapshots = []
+              for path in ("index.html", "optimized/index.html"):
+                  page = browser.new_page(viewport=viewport)
+                  errors = []
+                  page.on("pageerror", lambda e: errors.append(str(e)))
+                  page.goto("http://localhost:8765/"+path, wait_until="load", timeout=120000)
+                  page.wait_for_timeout(1500)
+                  broken = page.locator("img").evaluate_all("(imgs) => imgs.filter(i => i.complete && !i.naturalWidth && i.getAttribute('src')).map(i => i.getAttribute('src').slice(0,120))")
+                  assert not broken, broken[:20]
+                  assert not errors, errors
+                  snapshots.append((page.title(), page.locator("img").count(), page.locator("body").inner_text()))
+                  page.close()
+              assert snapshots[0] == snapshots[1], "Initial page differs"
+              print("Initial page parity passed:", viewport)
           with sync_playwright() as p:
               browser = p.chromium.launch()
-              page = browser.new_page()
-              errors = []
-              page.on("pageerror", lambda e: errors.append(str(e)))
-              for url in ("http://localhost:8765/index.html", "http://localhost:8765/optimized/index.html"):
-                  page.goto(url, wait_until="load", timeout=120000)
-                  page.wait_for_timeout(1500)
-                  print(url, page.title(), "images", page.locator("img").count())
-                  broken = page.locator("img").evaluate_all("(imgs) => imgs.filter(i => i.complete && !i.naturalWidth && i.getAttribute('src')).map(i => i.getAttribute('src').slice(0,120))")
-                  print("Broken images:", broken[:20])
-                  assert not broken, broken[:20]
-              assert not errors, errors
+              for viewport in ({"width":1440,"height":900},{"width":390,"height":844}):
+                  check(browser, viewport)
               browser.close()
           PY
       - uses: actions/upload-artifact@v4
