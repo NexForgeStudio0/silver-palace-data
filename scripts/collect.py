@@ -1,40 +1,116 @@
-"""Conservative official announcement collector; never deletes existing records."""
+"""Collect recent official Korean news metadata; fail closed and preserve existing data."""
 import json
+import re
+from datetime import date
 from pathlib import Path
-from urllib.request import Request, urlopen
-from html.parser import HTMLParser
 
-SOURCE = "https://www.elementagames.com/en-us/newsDetail/?id=14"
-class Page(HTMLParser):
-    def __init__(self):
-        super().__init__()
-        self.parts=[]
-    def handle_data(self, data):
-        self.parts.append(data.strip())
+LIST_URL = "https://silverpalace.elementagames.com/ko-kr/news"
+DETAIL = re.compile(r"https://silverpalace\.elementagames\.com/ko-kr/newsDetail\?id=\d+$")
+VALID_CATEGORIES = {"공지", "업데이트", "점검", "오류 수정", "보상", "개발자 소식"}
+BROWSER_TIMEOUT = 25000
 
-def collect():
-    with urlopen(Request(SOURCE, headers={"User-Agent":"SilverPalaceAssistant/1.0"}), timeout=30) as response:
-        page=Page()
-        page.feed(response.read(4000000).decode("utf-8", errors="replace"))
-    text=" ".join(page.parts)
-    title="Silver Palace Sets Global Launch Date for December 14, 2026"
-    if title not in text or "Silver Palace" not in text:
-        raise RuntimeError("Official source not validated; existing data preserved")
-    return {"title":title,"date":"2026-10-31","url":SOURCE,"source":"Elementa"}
+def normalized(value):
+    return " ".join(value.split())
 
-def main():
-    path=Path("data.json")
-    data=json.loads(path.read_text(encoding="utf-8"))
+def classify(title, tag):
+    if "스튜디오 편지" in title or "개발팀" in title:
+        return "개발자 소식"
+    if "점검" in title:
+        return "점검"
+    if "수정" in title or "최적화" in title:
+        return "오류 수정"
+    if "보급" in title or "보상" in title:
+        return "보상"
+    if "업데이트" in title or "버전" in title:
+        return "업데이트"
+    return "공지"
+
+def item_from_card(title, day, tag, url, verified_title):
+    title = normalized(title)
+    if title != normalized(verified_title) or not DETAIL.fullmatch(url):
+        raise ValueError("Official news detail did not match listing")
+    if date.fromisoformat(day).isoformat() != day:
+        raise ValueError("Invalid official date")
+    title = title.replace("<", "〈").replace(">", "〉")
+    if not title or len(title) >= 500:
+        raise ValueError("Invalid official title")
+    return [classify(title, tag), day, title, "", url]
+
+def valid_news(row):
+    if not isinstance(row, list) or len(row) != 5:
+        return False
+    c,d,t,s,u = row
+    try:
+        return (c in VALID_CATEGORIES and date.fromisoformat(d).isoformat()==d
+                and all(isinstance(v,str) and len(v)<500 and not re.search(r"[<>]",v) for v in (t,s))
+                and bool(t) and isinstance(u,str)
+                and bool(re.fullmatch(r"\d+|https://silverpalace\.elementagames\.com/(?:ko-kr|en-us)/newsDetail\?id=\d+",u)))
+    except (TypeError, ValueError):
+        return False
+
+def merge_news(data, collected):
     for key in ("news","events","codes"):
         if not isinstance(data.get(key),list):
             raise ValueError("Invalid data schema: "+key)
-    item=collect()
-    if not any(isinstance(x,dict) and x.get("url")==item["url"] for x in data["news"]):
-        data["news"].append(item)
+    if not collected or not all(valid_news(x) for x in data["news"]+collected):
+        raise ValueError("No verified official news or invalid news schema")
+    by_id = {str(x[4]).split("id=")[-1]:x for x in data["news"]}
+    for row in collected:
+        by_id[str(row[4]).split("id=")[-1]] = row
+    result = sorted(by_id.values(), key=lambda row:(row[1],row[4]), reverse=True)
+    if len(result)>1000:
+        raise ValueError("Feed exceeds site limit")
+    return {**data,"news":result}
+
+def collect():
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        context = browser.new_context(locale="ko-KR")
+        # The public listing renders in JavaScript; news metadata does not require media.
+        context.route("**/*", lambda route: route.abort() if route.request.resource_type in ("image","media","font") else route.continue_())
+        page = context.new_page()
+        page.set_default_timeout(BROWSER_TIMEOUT)
+        def listing():
+            response = page.goto(LIST_URL,wait_until="domcontentloaded",timeout=40000)
+            if response is None or response.status>=400:
+                raise RuntimeError("Official list unavailable")
+            page.locator("article.news-card h3").first.wait_for(state="visible")
+            return page.locator("article.news-card")
+        cards = listing()
+        rows = cards.evaluate_all("""els => els.map(e => ({
+            title:e.querySelector('h3')?.innerText.trim(),
+            day:e.querySelector('time')?.innerText.trim(),
+            tag:e.querySelector('.news-card__tag')?.innerText.trim()
+        }))""")
+        if not rows or len(rows)>30:
+            raise RuntimeError("Unexpected official list length")
+        output=[]
+        for row in rows:
+            # Resolve actual published IDs by following cards, never guessing identifiers.
+            if output:
+                cards=listing()
+            card=cards.filter(has=page.get_by_role("heading",name=row["title"],exact=True)).filter(has_text=row["day"])
+            if card.count()!=1:
+                raise RuntimeError("Official listing changed while checking; previous feed preserved")
+            card.click()
+            page.wait_for_url(DETAIL,wait_until="domcontentloaded")
+            heading=page.locator("main h1").first
+            heading.wait_for(state="visible")
+            output.append(item_from_card(row["title"],row["day"],row["tag"],page.url,heading.inner_text()))
+            print("Verified:",output[-1][1],output[-1][2],output[-1][4])
+        browser.close()
+        return output
+
+def main():
+    path = Path("data.json")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    updated = merge_news(data, collect())
+    if updated!=data:
         temp=path.with_suffix(".tmp")
-        temp.write_text(json.dumps(data,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+        temp.write_text(json.dumps(updated,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
         temp.replace(path)
-    print("Official source validated; existing entries preserved")
+    print(f"Official source validated: {len(updated['news'])} saved news entries; existing data preserved")
 
 if __name__=="__main__":
     main()
