@@ -7,54 +7,20 @@ permissions:
   contents: write
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Patch and verify archive
+      - name: Verify archive and unit tests
         run: |
-          python - <<'PY'
-          from pathlib import Path
-          import html
-          import hashlib
-          
-          p=Path("index.html")
-          s=p.read_bytes()
-          expected="463b60041bd743c9daaabc18c0aced83fa314b7e"
-          assert hashlib.sha1(b"blob "+str(len(s)).encode()+b"\0"+s).hexdigest()==expected, "Unexpected index version"
-          def replace(old,new):
-              global s
-              a,b=(html.escape(v,quote=True).encode() for v in (old,new))
-              assert s.count(a)==1,(old[:100],s.count(a))
-              s=s.replace(a,b,1)
-          replace('<p class="card">품목별 아이템과 수급처를 확인하세요. 팬 DB에서 도감 표시 대상으로 선택한 772종을 분류별로 확인할 수 있습니다. 원본 952종 데이터는 유지됩니다.</p>',
-                  '<p class="card" id="spMaterialSummary">품목별 아이템과 수급처를 확인하세요.</p>')
-          replace('const icon=x=>x[3]?','document.getElementById("spMaterialSummary").textContent=`품목별 아이템과 수급처를 확인하세요. 도감 표시 ${visibleItems.length}종 · 원본 ${items.length}종 (별도 분류 및 순환 수로 제외).`;\nconst icon=x=>x[3]?')
-          replace('공식 공개 JSON 피드가 확인되지 않아 직접 연결할 수 있는 HTTPS JSON 주소가 필요합니다. 연결 후 30분마다 확인합니다.',
-                  '기본 피드는 GitHub에서 매시간 공식 소식을 확인해 갱신합니다. 사이트에서는 30분마다 피드를 확인하며 기존 데이터를 유지합니다.')
-          replace("const key='sp-public-feed-url';try{$('spFeed').value=localStorage.getItem(key)||''}catch{}",
-                  "const key='sp-public-feed-url', defaultFeed='https://raw.githubusercontent.com/NexForgeStudio0/silver-palace-data/main/data.json'; $('spFeed').value=defaultFeed;try{$('spFeed').value=localStorage.getItem(key)||defaultFeed}catch{}")
-          replace("const u=$('spFeed').value.trim();if(!u){$('spFeedStatus').textContent='피드 미설정 · 기존 데이터 사용';return}",
-                  "const u=$('spFeed').value.trim()||defaultFeed;")
-          # Treat the same official studio letter as one entry across language-specific links.
-          replace("merge(N.data,d.news||[],x=>String(x[4]).split('id=').pop());",
-                  "merge(N.data,d.news||[],x=>x[1]==='2026-12-19'&&/개발팀 편지|스튜디오 편지/.test(x[2])?'studio-letter-2026-12-19':String(x[4]).split('id=').pop());")
-          p.write_bytes(s)
-          print("index blob:",hashlib.sha1(b"blob "+str(len(s)).encode()+b"\0"+s).hexdigest())
-          PY
           test "$(git hash-object index.html)" = "3e614e6045c89eac25b56acbe56290217db98e5c"
           python -m unittest discover -s scripts -p 'test_*.py'
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add index.html
-          git commit -m "Use live archive counts and connect default official feed"
-          git push
       - name: Install browser
         run: |
-          python -m pip install playwright==1.55.0
+          python -m pip install playwright
           python -m playwright install --with-deps chromium
       - name: Verify official news collection
         run: |
@@ -64,6 +30,8 @@ jobs:
           cmp data.json /tmp/verified-data.json
       - name: Commit verified data
         run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data.json
           if git diff --cached --quiet; then exit 0; fi
           git commit -m "Save verified official news feed"
