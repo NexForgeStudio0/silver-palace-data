@@ -1,0 +1,42 @@
+name: One-time item archive fix
+on:
+  push:
+    branches: [remove-circulation-waterways]
+    paths: [.github/workflows/remove-circulation-waterways.yml]
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply and verify the single display filter
+        run: |
+          python - <<'PY'
+          import html, json, subprocess
+          from pathlib import Path
+          p=Path("index.html")
+          raw=p.read_bytes()
+          assert subprocess.check_output(["git","hash-object","index.html"],text=True).strip()=="54b55628bd250c76efb9bdca1ac63ae930e7f39d"
+          old=b'const visibleItems=items.map((x,i)=&gt;({x,i})).filter(({x})=&gt;!excludedItemCats.has(x[1]));'
+          new='const visibleItems=items.map((x,i)=&gt;({x,i})).filter(({x})=&gt;!excludedItemCats.has(x[1]) &amp;&amp; !(x[1]===&quot;기타 아이템&quot; &amp;&amp; x[0].endsWith(&quot;순환 수로&quot;)));'.encode()
+          assert raw.count(old)==1
+          start=raw.index(b"const V3ALL=")+len(b"const V3ALL=")
+          items=json.JSONDecoder().raw_decode(html.unescape(raw[start:].decode()))[0][0]
+          excluded={"캐릭터","초상화","동기","자질","액자","사무소 명함"}
+          before=[(i,x[0]) for i,x in enumerate(items) if x[1] not in excluded]
+          removed=[(i,x[0]) for i,x in enumerate(items) if x[1]=="기타 아이템" and x[0].endswith("순환 수로")]
+          assert [n for i,n in removed]==["리버사이드구 순환 수로","펠릭스구 서부 순환 수로","펠릭스구 동부 순환 수로","교회 남쪽 구역 순환 수로"]
+          assert len(before)==772 and len(items)==952
+          patched=raw.replace(old,new,1)
+          assert patched.replace(new,old,1)==raw
+          p.write_bytes(patched)
+          print("Verified: exactly four archive cards removed; 768 displayed; all other bytes and item indexes unchanged")
+          PY
+          git diff --check
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git commit -m "Hide four circulation waterways from miscellaneous item archive"
+          git push origin HEAD:remove-circulation-waterways
