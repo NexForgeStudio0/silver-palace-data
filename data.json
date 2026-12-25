@@ -1,5 +1,48 @@
 {
-  "news": [],
+  "news": [
+    [
+      "오류 수정",
+      "2026-12-24",
+      "수정사항 및 최적화 안내",
+      "",
+      "https://silverpalace.elementagames.com/ko-kr/newsDetail?id=390"
+    ],
+    [
+      "개발자 소식",
+      "2026-12-19",
+      "〈실버 팰리스〉 스튜디오 편지",
+      "",
+      "https://silverpalace.elementagames.com/ko-kr/newsDetail?id=378"
+    ],
+    [
+      "공지",
+      "2026-12-19",
+      "규정 위반 계정 제재 내역 공지-2026/12/18",
+      "",
+      "https://silverpalace.elementagames.com/ko-kr/newsDetail?id=366"
+    ],
+    [
+      "공지",
+      "2026-12-16",
+      "규정 위반 계정 제재 내역 공지-2026/12/16",
+      "",
+      "https://silverpalace.elementagames.com/ko-kr/newsDetail?id=354"
+    ],
+    [
+      "보상",
+      "2026-12-16",
+      "안정제 특별 보급",
+      "",
+      "https://silverpalace.elementagames.com/ko-kr/newsDetail?id=342"
+    ],
+    [
+      "공지",
+      "2026-12-15",
+      "규정 위반 계정 제재 내역 공지",
+      "",
+      "https://silverpalace.elementagames.com/ko-kr/newsDetail?id=330"
+    ]
+  ],
   "events": [],
   "codes": []
 }
