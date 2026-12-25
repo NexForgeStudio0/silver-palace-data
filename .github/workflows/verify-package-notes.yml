@@ -1,0 +1,96 @@
+name: Verify and apply package acquisition notes
+on:
+  push:
+    branches: [clarify-package-acquisition]
+    paths: ['.github/workflows/verify-package-notes.yml']
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply verified package-only notes
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import hashlib, html, json
+          p=Path("index.html")
+          raw=p.read_bytes()
+          def blob(data):
+              return hashlib.sha1(b"blob "+str(len(data)).encode()+b"\0"+data).hexdigest()
+          assert blob(raw)=="7b30ee6c9059222008af2a29041c0e29446069ea", "Unexpected index version"
+          store="https://silverpalace.life/ko/database/store/"
+          warrant="https://silverpalace.life/ko/database/warrant/"
+          official_store="https://silverpalace.elementagames.com/ko-kr/newsDetail?id=270"
+          official_warrant="https://silverpalace.elementagames.com/ko-kr/newsDetail?id=282"
+          official_night="https://silverpalace.elementagames.com/ko-kr/newsDetail?id=306"
+          metadata={}
+          def add(names,label,detail,sources):
+              for name in names:
+                  assert name not in metadata
+                  metadata[name]=[label,detail,sources]
+          add(["진실 판별 상자","수수께끼 추적 상자"],"유료 패키지 · 기간 한정",
+              "게임 내 상점에서 현금 결제로 구매. 1.0 판매 종료: 2027.01.25 06:59:59 (한국 시간).",
+              [["공식 판매 안내",official_store],["상점 자료 (팬 DB)",store]])
+          add(["깊은 배움의 진귀품","기예 정진의 진귀품"],"유료 재화 패키지",
+              "상점에서 현자의 돌로 구매. 구매 횟수 제한이 있으며 갱신 주기는 미확인 (팬 DB 기준).",
+              [["상점 자료 (팬 DB)",store]])
+          add(["극의를 담은 소장품","참뜻을 밝히는 소장품","불변의 진리 상자"],"유료 재화 패키지 · 기간별 구매 제한",
+              "상점에서 현자의 돌로 구매. 팬 DB 기준 현재 판매 구간은 2027.01.25 05:59 (서버 시간)까지이며, 이후 재판매·갱신 여부는 미확인.",
+              [["상점 자료 (팬 DB)",store]])
+          add(["초승달의 특권"],"유료 월정액",
+              "현금 결제로 구매하는 30일 이용 상품. 기간 한정 판매 상품과는 별개.",
+              [["상점 자료 (팬 DB)",store],["한국 App Store","https://apps.apple.com/kr/app/id6758292278"]])
+          add(["진리의 표식","진리의 청사진"],"유료 패스 · 시즌 한정",
+              "탐정의 지령 유료 단계 해제. 1.0 시즌 구매 종료: 2027.02.17 02:59:59 (서버 시간).",
+              [["공식 지령 안내",official_warrant],["상점 자료 (팬 DB)",store]])
+          add(["밤의 질주"],"기간 한정 이벤트 보상",
+              "별을 줍는 밤 이벤트에서 획득. 첫 응모는 무료이며 이후에는 흐르는 빛의 열쇠를 사용. 이벤트 종료: 2027.01.25 06:59:59 (한국 시간).",
+              [["공식 이벤트 안내",official_night]])
+          add(["본능의 비밀 상자"],"시즌 한정 · 무료 지령 보상",
+              "1.0 탐정의 지령 무료 단계(진실의 흔적) 수행 보상. 시즌 종료: 2027.02.17 03:59:59 (서버 시간).",
+              [["지령 보상표 (팬 DB)",warrant],["공식 지령 안내",official_warrant]])
+          add(["챌린지의 비밀 상자","정밀 연구 장서 수납함"],"시즌 한정 · 무료 및 유료 지령 보상",
+              "1.0 탐정의 지령 무료 단계에서도 획득할 수 있으며 유료 단계에 추가 보상이 있음. 시즌 종료: 2027.02.17 03:59:59 (서버 시간).",
+              [["지령 보상표 (팬 DB)",warrant],["공식 지령 안내",official_warrant]])
+          add(["깨달음의 비밀 상자","원액 보관 상자"],"시즌 한정 · 유료 지령 보상",
+              "1.0 탐정의 지령 유료 단계(진리의 여정) 수행 보상. 시즌 종료: 2027.02.17 03:59:59 (서버 시간).",
+              [["지령 보상표 (팬 DB)",warrant],["공식 지령 안내",official_warrant]])
+          add(["지령 수수께끼 모음집"],"시즌 한정 · 유료 지령 보상",
+              "1.0 탐정의 지령 유료 단계 수행 보상. 조건과 기간은 공식 지령 안내 참고.",
+              [["공식 지령 안내",official_warrant],["지령 보상표 (팬 DB)",warrant]])
+          add(["계승의 비밀 상자"],"시즌 한정 · 유료 패스 구매 보상",
+              "1.0 진리의 청사진 구매 시 지급되는 보상. 해당 시즌 구매 종료: 2027.02.17 02:59:59 (서버 시간).",
+              [["공식 지령 안내",official_warrant]])
+          assert len(metadata)==18
+          # Match exact names against the embedded data and do not touch any item records or image bytes.
+          s=html.unescape(raw.decode())
+          start=s.index("const V3ALL=")+len("const V3ALL=")
+          items,chars=json.JSONDecoder().raw_decode(s[start:])[0]
+          packages={x[0] for x in items if x[1]=="패키지"}
+          assert len(items)==952 and len(packages)==21 and set(metadata)<=packages
+          assert packages-set(metadata)=={"사무소 일상 정비 상자","조수 이력서 모음집·5성","무심한 수수께끼 모음집·5성"}
+          old='<h3>획득 방법</h3>${window.spAcqRender(x)}'
+          new=old+'${window.spPackageAcqRender(x)}'
+          def replace(before,after):
+              global raw
+              a,b=[html.escape(x,quote=True).encode() for x in (before,after)]
+              assert raw.count(a)==1,(before[:100],raw.count(a))
+              raw=raw.replace(a,b,1)
+          replace(old,new)
+          # Render directly below the existing acquisition link. Reuse the existing acquisition style.
+          insert="""window.spPackageAcqRender=(()=>{const data=METADATA;return x=>{if(x[1]!=='패키지'||!Object.hasOwn(data,x[0]))return '';const [label,detail,sources]=data[x[0]],e=safeItem;return '<div class="spAcqList"><strong>'+e(label)+'</strong><div>'+e(detail)+'</div><div>확인 기준: 2026.12.25 · '+sources.map(([name,url])=>'<a class="spAcqLink" href="'+e(url)+'" target="_blank" rel="noopener noreferrer">'+e(name)+'</a>').join(' · ')+'</div></div>'}})();"""
+          insert=insert.replace("METADATA",json.dumps(metadata,ensure_ascii=False,separators=(",",":")))
+          # Append to the existing renderer's script rather than introducing extra document layout.
+          tail="join('<span class=\"spAcqSep\"> · </span>')+'</div>'}})();"
+          replace(tail,tail+insert)
+          p.write_bytes(raw)
+          print("New blob:",blob(raw),"annotated",len(metadata),"packages; raw items preserved")
+          PY
+          test "$(git hash-object index.html)" = "ce8b2db8045b198776c06e0c549ba4bda3281799"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git commit -m "Clarify paid and time-limited package acquisition"
+          git push
