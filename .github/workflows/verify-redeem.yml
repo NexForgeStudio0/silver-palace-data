@@ -1,0 +1,46 @@
+name: Verify redeem integration
+on:
+  push:
+    branches: [feature/redeem-auto-update]
+    paths: ['.github/workflows/verify-redeem.yml']
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright lxml
+      - run: python -m unittest discover -s scripts -p "test_*.py"
+      - name: Verify exact navigation-safe frontend patch
+        run: |
+          test "$(git hash-object index.html)" = ae46d6b1587f59f846c84c6177b5266a069dfcc6
+          python scripts/patch_redeem_once.py
+          test "$(git hash-object index.html)" = e0848fa83863c173382e8e7176c2080fca87883e
+      - name: Collect and verify real external code data
+        run: |
+          python scripts/collect_codes.py
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          d=json.loads(Path('data.json').read_text())
+          assert len(d['codes'])>=8
+          assert len({r[0].upper() for r in d['codes']})==len(d['codes'])
+          assert any(r[0]=='SHIBUYA' and len(r)==7 for r in d['codes'])
+          PY
+      - name: Verify repeat run is idempotent
+        run: |
+          before="$(git hash-object data.json)"
+          python scripts/collect_codes.py
+          test "$(git hash-object data.json)" = "$before"
+      - name: Commit frontend and verified feed
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index.html data.json
+          git commit -m 'Wire verified redeem data into existing interface'
+          git push origin HEAD:feature/redeem-auto-update
