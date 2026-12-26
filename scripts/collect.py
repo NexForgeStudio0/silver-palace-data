@@ -1,5 +1,6 @@
 """Collect recent official Korean news metadata; fail closed and preserve existing data."""
 import json
+import os
 import re
 from datetime import date
 from pathlib import Path
@@ -62,7 +63,7 @@ def merge_news(data, collected):
         raise ValueError("Feed exceeds site limit")
     return {**data,"news":result}
 
-def collect():
+def collect(official_hints=None):
     from playwright.sync_api import sync_playwright
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
@@ -98,6 +99,9 @@ def collect():
             heading=page.locator("main h1").first
             heading.wait_for(state="visible")
             output.append(item_from_card(row["title"],row["day"],row["tag"],page.url,heading.inner_text()))
+            if official_hints is not None:
+                from collect_codes import official_candidates
+                official_hints.update(official_candidates(page.locator("main").inner_text(),page.url))
             print("Verified:",output[-1][1],output[-1][2],output[-1][4])
         browser.close()
         return output
@@ -105,7 +109,10 @@ def collect():
 def main():
     path = Path("data.json")
     data = json.loads(path.read_text(encoding="utf-8"))
-    updated = merge_news(data, collect())
+    hints = {}
+    updated = merge_news(data, collect(hints))
+    hint_path = Path(os.environ.get('RUNNER_TEMP','/tmp')) / 'sp-official-code-hints.json'
+    hint_path.write_text(json.dumps(hints,ensure_ascii=False),encoding='utf-8')
     if updated!=data:
         temp=path.with_suffix(".tmp")
         temp.write_text(json.dumps(updated,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
