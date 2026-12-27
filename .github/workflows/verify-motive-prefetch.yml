@@ -1,0 +1,96 @@
+name: Verify motive image prefetch
+on:
+  push:
+    branches: [fix-motive-prefetch-20261228]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify original art and bounded prefetch on desktop and mobile
+        run: |
+          python -m pip install playwright
+          python -m playwright install chromium
+          python -u - <<'PY'
+          from playwright.sync_api import sync_playwright
+          from pathlib import Path
+          from urllib.parse import urlsplit,urljoin
+          import json,re,mimetypes
+          BASE='https://nexforgestudio0.github.io/silver-palace-data/'
+          ASSET_BASE=BASE+'perf-20261227/'
+          office=Path('perf-20261227/office.html').read_text()
+          decoder=json.JSONDecoder()
+          art=None
+          for m in re.finditer(r'const art\s*=\s*',office):
+              try:
+                  a,_=decoder.raw_decode(office[m.end():])
+                  if isinstance(a,dict) and '거울 속 너와 나의 수수께끼' in a and isinstance(a['거울 속 너와 나의 수수께끼'],dict) and 'before' in a['거울 속 너와 나의 수수께끼']:
+                      art=a;break
+              except (ValueError,TypeError): pass
+          assert art is not None,'Cannot find motive art map'
+          all_art={urljoin(ASSET_BASE,url) for pair in art.values() if isinstance(pair,dict) for url in pair.values() if isinstance(url,str) and url}
+          first=art['거울 속 너와 나의 수수께끼']
+          original=urljoin(ASSET_BASE,first['before'])
+          ascended=urljoin(ASSET_BASE,first['after'])
+          print('Original assets',len(all_art),flush=True)
+          def route(r):
+              url=r.request.url
+              if not url.startswith(BASE): return r.abort()
+              rel=urlsplit(url).path.split('/silver-palace-data/',1)[1]
+              path=Path(rel or 'index.html')
+              if not path.is_file(): return r.fulfill(status=404,body='Not found')
+              r.fulfill(status=200,body=path.read_bytes(),headers={'Content-Type':mimetypes.guess_type(path.name)[0] or 'application/octet-stream','Access-Control-Allow-Origin':'*'})
+          with sync_playwright() as p:
+              browser=p.chromium.launch(headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
+              for mobile,w,h in [(False,1440,900),(True,390,844)]:
+                  page=browser.new_page(viewport={'width':w,'height':h},is_mobile=mobile,has_touch=mobile)
+                  page.route('**/*',route)
+                  requested=[]
+                  page.on('request',lambda req: requested.append(req.url))
+                  page.on('pageerror',lambda e:print('PAGE ERROR:',e,flush=True))
+                  page.goto(BASE+'index.html#office',wait_until='domcontentloaded',timeout=45000)
+                  f=page.frame_locator('#office')
+                  f.locator('#navDash').wait_for(state='attached',timeout=45000)
+                  f.locator('#dashboard').wait_for(state='visible',timeout=45000)
+                  assert not (set(requested)&all_art),'Full motive art requested outside motive archive'
+                  if mobile:
+                      f.locator('#mobileNav [data-group="catalog"]').click()
+                      f.locator('#mobileChoices button').get_by_text('동기 도감',exact=True).click()
+                  else:
+                      f.locator('#navMotive').click()
+                  f.locator('#mGrid article').first.wait_for(state='visible',timeout=30000)
+                  assert f.locator('#mGrid article').count()==71
+                  for _ in range(120):
+                      if original in requested: break
+                      page.wait_for_timeout(100)
+                  assert original in requested,'No original art prefetch before detail click'
+                  before_click=set(requested)&all_art
+                  assert 1<=len(before_click)<=6,('Unbounded preload',len(before_click))
+                  print(('MOBILE' if mobile else 'DESKTOP')+' PRELOAD before click: '+str(len(before_click)),flush=True)
+                  f.locator('#mGrid article').first.locator('button').click()
+                  portrait=f.locator('#mDetail .detailPortrait')
+                  portrait.wait_for(state='visible',timeout=25000)
+                  for _ in range(200):
+                      ready=portrait.evaluate('(i)=>i.complete&&i.naturalWidth>=1920&&getComputedStyle(i).visibility==="visible"')
+                      if ready:break
+                      page.wait_for_timeout(50)
+                  assert ready,'Original art not rendered'
+                  assert portrait.get_attribute('src')==original
+                  assert portrait.evaluate('(i)=>i.getBoundingClientRect().width>200&&Math.abs(i.naturalWidth/i.naturalHeight-2)<.05')
+                  f.get_by_role('button',name='승급 후',exact=True).click()
+                  for _ in range(200):
+                      ready=portrait.evaluate('(i)=>i.complete&&i.naturalWidth>=1920&&getComputedStyle(i).visibility==="visible"')
+                      if ready:break
+                      page.wait_for_timeout(50)
+                  assert ready and portrait.get_attribute('src')==ascended,'Ascended art failed'
+                  f.get_by_role('button',name='닫기 ×').click()
+                  assert f.locator('#mGrid').is_visible()
+                  assert f.locator('#mGrid article').count()==71
+                  print(('MOBILE' if mobile else 'DESKTOP')+' PASS: prefetch, original art, ascension, 71 cards, no dashboard preload',flush=True)
+                  page.close()
+              browser.close()
+          PY
