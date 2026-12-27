@@ -6,6 +6,8 @@ on:
   push:
     paths:
       - index.html
+      - office.html
+      - assets/**
       - scripts/optimize.py
       - .github/workflows/optimize.yml
 permissions:
@@ -53,8 +55,8 @@ jobs:
           import hashlib, re
           from pathlib import Path
           root = Path('optimized')
-          html = (root/'index.html').read_text()
-          assert len(html.encode()) < 25*1024*1024
+          html = (root/'index.html').read_text() + (root/'office.html').read_text()
+          assert all((root/name).stat().st_size < 25*1024*1024 for name in ('index.html','office.html'))
           for name in set(re.findall(r'assets/([a-f0-9]{64}\.webp)', html)):
               data = (root/'assets'/name).read_bytes()
               assert hashlib.sha256(data).hexdigest() == name[:-5], name
