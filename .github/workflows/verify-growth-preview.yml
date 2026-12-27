@@ -1,0 +1,75 @@
+name: Verify growth feature preview
+on:
+  push:
+    paths:
+      - growth-preview.html
+      - perf-20261227/growth-preview.js
+      - .github/workflows/verify-growth-preview.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test desktop and mobile preview
+        run: |
+          python -m pip install playwright
+          python -m playwright install chromium
+          python -u - <<'PY'
+          from playwright.sync_api import sync_playwright
+          from pathlib import Path
+          from urllib.parse import urlsplit
+          import mimetypes
+          from shutil import which
+          BASE='https://nexforgestudio0.github.io/silver-palace-data/'
+          def route(r):
+              url=r.request.url
+              if not url.startswith(BASE): return r.abort()
+              path=Path(urlsplit(url).path.split('/silver-palace-data/',1)[1])
+              if not path.is_file(): return r.fulfill(status=404,body='Not found')
+              r.fulfill(status=200,body=path.read_bytes(),headers={'Content-Type':mimetypes.guess_type(path.name)[0] or 'application/octet-stream','Access-Control-Allow-Origin':'*'})
+          with sync_playwright() as p:
+              b=p.chromium.launch(headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
+              for mobile,w,h in [(False,1440,900),(True,390,844)]:
+                  page=b.new_page(viewport={'width':w,'height':h},is_mobile=mobile,has_touch=mobile)
+                  page.route('**/*',route)
+                  page.on('pageerror',lambda e:print('PAGE ERROR',e,flush=True))
+                  page.goto(BASE+'growth-preview.html#farm',wait_until='domcontentloaded',timeout=45000)
+                  f=page.frame_locator('#office')
+                  f.locator('#spFarm').wait_for(state='visible',timeout=45000)
+                  assert f.locator('.spFarmCard').count()==26
+                  def nav(id,label,group):
+                      if mobile:
+                          f.locator('#mobileNav [data-group="'+group+'"]').click()
+                          f.locator('#mobileChoices button').get_by_text(label,exact=True).click()
+                      else:
+                          f.locator('#'+id).click()
+                  f.locator('#spFarm .spFarmFilters button').filter(has_text='수법 축적').click()
+                  assert f.locator('.spFarmCard').count()==6
+                  f.locator('#spFarm select').select_option('5')
+                  f.locator('#spFarm input').fill('히어로의 계승')
+                  assert f.locator('.spFarmCard').count()==1
+                  f.locator('#spFarm button.spGFRow').filter(has_text='히어로의 계승').click()
+                  f.locator('.spGFRecipe').wait_for(state='visible')
+                  assert '히어로의 챌린지' in f.locator('.spGFRecipe').inner_text()
+                  f.locator('.spGFRecipe input').fill('2')
+                  assert '×6' in f.locator('.spGFRecipe').inner_text()
+                  assert f.locator('#spFarm').is_hidden()
+                  f.locator('#matDialog > button').click()
+                  nav('navArchive','캐릭터 도감','catalog')
+                  f.locator('#charGrid article').filter(has_text='신데렐라').locator('button').first.click()
+                  f.locator('.spGFCharacterGift').wait_for(state='visible')
+                  assert '+400' in f.locator('.spGFCharacterGift').inner_text()
+                  f.locator('.spGFCharacterGift button').filter(has_text='프리저브드 플라워').click()
+                  assert '신데렐라' in f.locator('.spGFMaterialGift').inner_text()
+                  f.locator('#matDialog > button').click()
+                  nav('navFarm','파밍 안내','more')
+                  assert f.locator('#spFarm').is_visible()
+                  assert f.locator('#spFarm').evaluate('(e)=>e.getBoundingClientRect().right<=document.documentElement.clientWidth+1')
+                  print(('MOBILE' if mobile else 'DESKTOP')+' PASS: farm, recipe, gifts, navigation',flush=True)
+                  page.close()
+              b.close()
+          PY
