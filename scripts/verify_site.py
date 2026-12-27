@@ -27,7 +27,7 @@ def main():
             print('Start',name,flush=True)
             mobile=name=='mobile'
             page=browser.new_page(viewport=viewport,is_mobile=mobile,has_touch=mobile)
-            errs=[];page.on('pageerror',lambda e:errs.append(str(e)))
+            errs=[];page.on('pageerror',lambda e:(errs.append(str(e)),print('PAGE ERROR:',e,flush=True)))
             requested=[];page.on('request',lambda r:requested.append(r.url))
             # No live third-party network requests needed for deterministic offline UI testing.
             page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(BASE) else r.abort())
@@ -38,7 +38,12 @@ def main():
             assert not any('/office.html' in u for u in requested),'office fetched on home'
             print(name,'lazy home OK',flush=True)
             home.get_by_role('button',name='탐정 사무소 입장',exact=False).click(timeout=15000)
-            page.locator('#office').wait_for(state='visible',timeout=45000)
+            try:
+                page.locator('#office').wait_for(state='visible',timeout=45000)
+            except Exception:
+                print('Office diagnostic:',page.locator('#office').evaluate('(f)=>({src:f.src,url:f.contentDocument?.URL,ready:f.contentDocument?.readyState,nav:!!f.contentDocument?.getElementById("navDash"),text:f.contentDocument?.body?.innerText?.slice(0,150)})'),flush=True)
+                print('Requests:',requested[-15:],flush=True)
+                raise
             frame=page.frame_locator('#office')
             frame.locator('#dashboard').wait_for(state='visible',timeout=15000)
             wait_image(frame,'#dashboard .city')
