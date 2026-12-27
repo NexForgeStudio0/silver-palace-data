@@ -1,0 +1,149 @@
+[
+  {
+    "name": "그라티아",
+    "old": "0acb6db86da8b043994383fbfd3eca4ca627b5e338c60369b702e50d41ff1bc4.webp",
+    "new": "5630c54850b8030dfa25ac86c782457fee315b6ec32c409e1dd5f38266062c0d.webp",
+    "original_bytes": 315398,
+    "preview_bytes": 90170
+  },
+  {
+    "name": "알프",
+    "old": "142e26071820d8dc04de103d94513a9441abb27cb982f7b6422b9705ff5ab277.webp",
+    "new": "090b57885c2317525f8350bfd74d4f981192e5a237c469deb25a5e89aa6835a9.webp",
+    "original_bytes": 364984,
+    "preview_bytes": 105580
+  },
+  {
+    "name": "아르고스",
+    "old": "d71c0a543c98a5f8093baf79cda9df8d4837e314132dc0d366c66076dada5dfa.webp",
+    "new": "fa36342bfa63c6eb42c6298e09d8ae92c2cedda6dad0987b21479a64f20188c1.webp",
+    "original_bytes": 450774,
+    "preview_bytes": 117106
+  },
+  {
+    "name": "벤담",
+    "old": "c50a080ad3b9b57c1b2333f3801a57c62f27c589c7da05c8d7b0368716ae2115.webp",
+    "new": "31c93ffe493436039c78da265471cfef6518cd643430cde96cf6121448c540d1.webp",
+    "original_bytes": 507684,
+    "preview_bytes": 137644
+  },
+  {
+    "name": "덜커덩 팀장",
+    "old": "e5b2cfd97f7eba312989374dec2519247b7326223d11e712a8707567e430b4e1.webp",
+    "new": "6ff187ea23405fa995c701a385d4e6de733de5a2271fb5b9a39a262082e4ab3d.webp",
+    "original_bytes": 329274,
+    "preview_bytes": 86830
+  },
+  {
+    "name": "신데렐라",
+    "old": "70bc8593db8f2583d18ca24d9a17ca3278a814b60dcb3a8d6d8b3e3c9fac369b.webp",
+    "new": "4980a4a8c9c19407d82878242c618c1c8f280f79a86ea572e56ac726c2c8f962.webp",
+    "original_bytes": 328930,
+    "preview_bytes": 96096
+  },
+  {
+    "name": "코델리아",
+    "old": "e7812664daf19f3f652cd5dda2fba05ffdcff0fa7e354458da1413f6a913ab32.webp",
+    "new": "f9da2cabd108ca225a17a71ad5aa5e9780a1386f656b99fe3d119e746eb42fd9.webp",
+    "original_bytes": 272984,
+    "preview_bytes": 80492
+  },
+  {
+    "name": "신시아 2세",
+    "old": "1eabf3c9db35cf66ef30e0adcc663b6c01dc7230005ba6384adda7c23af11504.webp",
+    "new": "20f5357d1f08c42bf566befa51ac1c729d955a25b28d687afb62143c047847cc.webp",
+    "original_bytes": 344864,
+    "preview_bytes": 97196
+  },
+  {
+    "name": "탐정 (남)",
+    "old": "6e6e9bd274a8d4e8ac17a9eafc955691ef4ead5f1954f552e9d944bca4f39b2d.webp",
+    "new": "423ec58d341d76ffc75bd3c64109896b2caaf22996fe034f36838e658c121730.webp",
+    "original_bytes": 492960,
+    "preview_bytes": 132788
+  },
+  {
+    "name": "탐정 (여)",
+    "old": "b3adb3a812ca772b43e105fa580a5cfa8695e763ed7b83f55db33ae7c8b1c448.webp",
+    "new": "7970fa8d8a355aab76aec8504ef1635ee69bbf1a715b23f380785e5fd9af68ce.webp",
+    "original_bytes": 525490,
+    "preview_bytes": 132696
+  },
+  {
+    "name": "페시",
+    "old": "24e2f09ae10a26ede5f6beb700c4eb8a14cc8d1d2bbaddbbd6fa5f93ac9789d1.webp",
+    "new": "39d4e7b99f1091b2992fd27d68af5f2cf52805bfc930299efa8407792fe8cce3.webp",
+    "original_bytes": 331122,
+    "preview_bytes": 87514
+  },
+  {
+    "name": "퍼소",
+    "old": "9dcfd9bf8cbeed73dbe9883fb45178ef7f04cf353dbfa4b2a4e453ae8e0223fc.webp",
+    "new": "9f36a0e81de70aa403fc20a77b20b674d49504d6a12f5d4ed0fad23c19098bb9.webp",
+    "original_bytes": 464348,
+    "preview_bytes": 112976
+  },
+  {
+    "name": "그림",
+    "old": "72baf44ad20bfbbddf26de9e38a88109220aa3191c56afbcb89e2fbc352c0bc7.webp",
+    "new": "fc3c50ba38194c3e3fb0d3b9620318a9f07b6b22822039ddd791d8f5fc3b2f87.webp",
+    "original_bytes": 326974,
+    "preview_bytes": 91342
+  },
+  {
+    "name": "구시아",
+    "old": "829dc7f4b7ddee197fd67938e9ebac2b515e7f6dac215532fc0a7af1c8a0e928.webp",
+    "new": "6550d82f34109c636bb540ce38b8abf48e4be45368e8b3f1e8562f8605bc2216.webp",
+    "original_bytes": 458908,
+    "preview_bytes": 118000
+  },
+  {
+    "name": "로른",
+    "old": "3d91324157cb48ee6e310f859b7295172c078a7442b866ec395e45e81d65d775.webp",
+    "new": "4ff54f5b689887afe9d09716ce094680717ba4c21620e57d5bb6812965a12bb8.webp",
+    "original_bytes": 337930,
+    "preview_bytes": 99032
+  },
+  {
+    "name": "모르가네",
+    "old": "29f50713a2ce098601e3f3d60827916b9956ee650244ffd39a0eb1cd7ae9e936.webp",
+    "new": "b52b92951c9b02834849369fbb341ec9dade0e40d4a70b51eecbaaa05a1ba996.webp",
+    "original_bytes": 394942,
+    "preview_bytes": 97802
+  },
+  {
+    "name": "붉은 장미",
+    "old": "71f00cae51af512f239b6cd7a2dc142911c8e46cdba6c763e5c21cb710061fc1.webp",
+    "new": "f940a790130669c0920833e1101252e32a4166e7b1e4879ec1b7828e17739ddf.webp",
+    "original_bytes": 321692,
+    "preview_bytes": 86866
+  },
+  {
+    "name": "렉스",
+    "old": "75e3d9bafbe00bea80b946f5171d79059274a8d4feb952534a8ad57308bad9a7.webp",
+    "new": "ea512de9b0bcfae5cdbe518796361d99e2efc91666327fb2644d0f794888c08f.webp",
+    "original_bytes": 340250,
+    "preview_bytes": 93368
+  },
+  {
+    "name": "블루텅",
+    "old": "b9caf0dae457037a750d0eb5a85d2538b74b42b9652c652faafe140e8c0e979e.webp",
+    "new": "55d12970aaf26dadbeebd2b07f75ebaf55f079d60b84fd38d307876b4b1224bf.webp",
+    "original_bytes": 410506,
+    "preview_bytes": 105348
+  },
+  {
+    "name": "수잔",
+    "old": "f10fe1657605791d64775ddd52b15a0cf445a767733769a1f650b2c4eaa68c4b.webp",
+    "new": "1738820f43e17ee81badd23c61aff6d7e4ee1db92845623a88dec0b2d1bcf9a0.webp",
+    "original_bytes": 278112,
+    "preview_bytes": 80684
+  },
+  {
+    "name": "틴슬리",
+    "old": "eded583730f7ee6e853a4a4b5293b5b01c1f5e61b90bfe4bbe574910b75e3492.webp",
+    "new": "3216dddc64d41fdbf428f63ba2d2eb94f14a9d57e96cf588d5ee237010194344.webp",
+    "original_bytes": 332288,
+    "preview_bytes": 82910
+  }
+]
