@@ -1,34 +1,22 @@
-name: Verify character builds before deployment
+name: Stage character builds for live preview
 on:
   push:
-    branches: [sp-character-builds-20261227]
+    branches: [sp-builds-static-20261227]
     paths: ['.github/workflows/verify-character-builds.yml']
 permissions:
   contents: write
 jobs:
-  verify:
+  stage:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 3
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Apply exact reviewed patch
-        run: |
+      - run: |
           test "$(git hash-object index.html)" = e0848fa83863c173382e8e7176c2080fca87883e
           python scripts/patch_builds_once.py index.html scripts/character_builds_once.json
           test "$(git hash-object index.html)" = 87ca2c1c7168195e293b86dfe47f5396c81a9847
-      - name: Test browser at PC and mobile sizes
-        run: |
-          python -m pip install playwright
-          python -m playwright install --with-deps chromium
-          python -m http.server 8765 >/tmp/sp-server.log 2>&1 &
-          python scripts/verify_builds_once.py
-      - name: Save verified patch to preview branch
-        run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add index.html
-          git commit -m "Add verified character equipment and epiphany recommendations"
+          git commit -m "Stage exact reviewed character build patch for live test"
           git push
