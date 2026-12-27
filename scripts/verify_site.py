@@ -63,6 +63,17 @@ def main():
             assert ASSET_BASE+'office.html' in requested, requested[-5:]
             wait_image(frame,'#dashboard .city')
             navigate(frame,mobile,'캐릭터 도감','navArchive')
+            cards=frame.locator('#charGrid .portrait img')
+            assert cards.count()==21
+            for attempt in range(120):
+                state=cards.evaluate_all('(imgs)=>imgs.map(i=>({complete:i.complete,width:i.naturalWidth,height:i.naturalHeight,src:i.src}))')
+                if all(i['complete'] and i['width']>0 for i in state):break
+                time.sleep(.15)
+            manifest=json.loads(Path('perf-20261227/character-card-previews.json').read_text())
+            expected={ASSET_BASE+'assets/'+v['new'] for v in manifest}
+            assert all(i['complete'] and 0<i['width']<=640 and 0<i['height']<=640 for i in state),state
+            assert {i['src'] for i in state}==expected,state
+            print(name,'21 lightweight character list images loaded',flush=True)
             frame.locator('#charGrid .charCard button').filter(has_text='신데렐라').first.click(timeout=15000)
             wait_image(frame,'#charDetail .detailPortrait')
             frame.locator('.growthTabs [data-tab=rec]').click(timeout=10000)
