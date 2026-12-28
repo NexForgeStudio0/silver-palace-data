@@ -99,16 +99,22 @@ def main():
             frame.locator('#matGrid .matCard').first.click(timeout=15000)
             frame.locator('#matDialog').wait_for(state='visible',timeout=10000)
             frame.locator('#matDialog button').first.click(timeout=10000)
-            # Restore every verified gift-to-character mapping with the optimized gallery portraits.
+            # Confirm gift-to-character mappings use the existing party headshot profiles, not gallery artwork.
             gift_script=Path('perf-20261227/growth-preview.js').read_text()
             gift_rows=json.loads(gift_script.split('const D=',1)[1].split(';\nconst g=',1)[0])['gift']
-            portraits={v['name']:ASSET_BASE+'assets/'+v['new'] for v in manifest}
+            office=Path('perf-20261227/office.html').read_text()
+            party_portraits=json.loads(office.split('const portraits=',1)[1].split(';',1)[0])
+            portraits={n:ASSET_BASE+'assets/'+v[0].rsplit('/',1)[-1] for n,v in party_portraits.items()}
             # Confirm the complete embedded data matches the verified source and every item exists.
             root=Path('index.html').read_text()
             embedded=json.loads(root.split('const spGiftPreferencesData=',1)[1].split(';\n',1)[0])
             embedded_portraits=json.loads(root.split('const spGiftPreferencePortraits=',1)[1].split(';\n',1)[0])
             assert embedded==gift_rows and len(gift_rows)==26
-            assert all(ASSET_BASE+'assets/'+embedded_portraits[n][0]==portraits[n] for row in gift_rows for n in row[3])
+            names={n for row in gift_rows for n in row[3]}
+            assert set(embedded_portraits)==names and len(names)==19
+            assert all(ASSET_BASE+'assets/'+embedded_portraits[n][0]==portraits[n] for n in names)
+            gallery={v['new'] for v in manifest}|{v['old'] for v in manifest}
+            assert all(v[0] not in gallery and Path('perf-20261227/assets',v[0]).is_file() and all(25<=f<=75 for f in v[1:]) for v in embedded_portraits.values())
             missing=frame.locator('#materials').evaluate('''(el,names)=>{
                 const norm=s=>s.normalize('NFKC').trim().replace(/[〈《]/g,'<').replace(/[〉》]/g,'>');
                 const all=new Map(V3ALL[0].map(x=>[norm(x[0]),x[0]]));
@@ -134,9 +140,12 @@ def main():
                 assert '+'+str(base_affinity+bonus if bonus else base_affinity) in prefs.locator('p').inner_text().replace(',',''),gift_name
                 for n in range(len(characters)):
                     im=wait_image(frame,f'#matDetail .spGiftPerson:nth-child({n+1}) img')
-                    assert im.evaluate('(i)=>i.naturalWidth<=640&&i.naturalHeight<=640')
+                    assert im.evaluate('''(i)=>{
+                        const crop=i.parentElement,r=crop.getBoundingClientRect(),ir=i.getBoundingClientRect();
+                        return i.naturalWidth===360&&i.naturalHeight===360&&crop.classList.contains('spGiftFace')&&getComputedStyle(crop).overflow==='hidden'&&r.width>=56&&r.width<=60&&ir.width>r.width*1.8&&ir.height>r.height*1.8;
+                    }''')
                 frame.locator('#matDialog button').first.click(timeout=10000)
-            print(name,'26 gift mappings and 4 rendered preference cases (1-4 characters), affinity and lightweight portraits OK',flush=True)
+            print(name,'26 gift mappings and 4 rendered preference cases (1-4 characters), affinity and face-focused party profiles OK',flush=True)
             navigate(frame,mobile,'리딤코드','navRedeem')
             frame.locator('#spRedeem').wait_for(state='visible',timeout=10000)
             print(name,'materials and redeem OK',flush=True)
