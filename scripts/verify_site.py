@@ -157,7 +157,25 @@ def main():
             assert frame.locator('.spFarmGroup').count()==5
             assert frame.locator('.spFarmGroup[open]').count()==1
             assert frame.locator('.spFarmCard').count()==3
-            assert farm.evaluate('(e)=>e.getBoundingClientRect().right<=document.documentElement.clientWidth+1')
+            # Use the same main-content gutters as the other menus, even on wide monitors.
+            def check_farm_width():
+                geometry=farm.evaluate('''(e)=>{
+                    const m=e.parentElement,r=e.getBoundingClientRect(),p=m.getBoundingClientRect(),s=getComputedStyle(m);
+                    return {left:r.left,right:r.right,width:r.width,
+                        mainLeft:p.left+parseFloat(s.borderLeftWidth)+parseFloat(s.paddingLeft),
+                        mainRight:p.right-parseFloat(s.borderRightWidth)-parseFloat(s.paddingRight),
+                        viewport:document.documentElement.clientWidth,overflow:e.scrollWidth-e.clientWidth};
+                }''')
+                assert abs(geometry['left']-geometry['mainLeft'])<=2 and abs(geometry['right']-geometry['mainRight'])<=2,geometry
+                assert geometry['right']<=geometry['viewport']+1 and geometry['overflow']<=2,geometry
+                return geometry
+            print(name,'farm fills content area',check_farm_width(),flush=True)
+            if not mobile:
+                page.set_viewport_size({'width':1920,'height':1080})
+                wide=check_farm_width()
+                assert wide['width']>1100,wide
+                print('widescreen farm fills content area',wide,flush=True)
+                page.set_viewport_size(viewport)
             frame.locator('.spFarmCard summary').first.click(timeout=10000)
             frame.locator('.spFarmReward').filter(has_text='온스').first.click(timeout=10000)
             assert farm.is_hidden()

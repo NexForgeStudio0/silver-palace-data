@@ -18,7 +18,7 @@ function row(name,value){
  return e
 }
 const css=mk('style');css.textContent=`
-#spFarm{max-width:1100px;margin:0 auto;color:#e8d9bb;overflow-wrap:anywhere}
+#spFarm{box-sizing:border-box;width:100%;min-width:0;max-width:none;margin:0;color:#e8d9bb;overflow-wrap:anywhere}
 #spFarm[hidden]{display:none!important}
 #spFarm *{box-sizing:border-box}
 #spFarm .spFarmTop{display:grid;gap:12px;margin:14px 0}
