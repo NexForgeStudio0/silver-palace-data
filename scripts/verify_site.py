@@ -99,6 +99,30 @@ def main():
             frame.locator('#matGrid .matCard').first.click(timeout=15000)
             frame.locator('#matDialog').wait_for(state='visible',timeout=10000)
             frame.locator('#matDialog button').first.click(timeout=10000)
+            # Restore every verified gift-to-character mapping with the optimized gallery portraits.
+            gift_script=Path('perf-20261227/growth-preview.js').read_text()
+            gift_rows=json.loads(gift_script.split('const D=',1)[1].split(';\nconst g=',1)[0])['gift']
+            portraits={v['name']:ASSET_BASE+'assets/'+v['new'] for v in manifest}
+            for gift_name,base_affinity,bonus,characters in gift_rows:
+                actual_name=frame.locator('#materials').evaluate('''(el,name)=>{
+                    const norm=s=>s.normalize('NFKC').trim().replace(/[〈《]/g,'<').replace(/[〉》]/g,'>');
+                    const row=V3ALL[0].find(x=>norm(x[0])===norm(name));
+                    if(!row||!window.spHasMaterial(row[0]))return null;
+                    window.spOpenMaterialName(row[0]);return row[0];
+                }''',gift_name)
+                assert actual_name, gift_name
+                prefs=frame.locator('#matDetail .spGiftPrefs')
+                prefs.wait_for(state='visible',timeout=10000)
+                assert frame.locator('#matDetail h1').inner_text()==actual_name
+                assert prefs.locator('.spGiftPerson strong').all_text_contents()==characters, gift_name
+                assert prefs.locator('.spGiftPerson img').count()==len(characters)
+                assert prefs.locator('.spGiftPerson img').evaluate_all('(imgs)=>imgs.map(i=>i.src)')==[portraits[n] for n in characters], gift_name
+                assert '+'+str(base_affinity+bonus if bonus else base_affinity) in prefs.locator('p').inner_text().replace(',',''),gift_name
+                for n in range(len(characters)):
+                    im=wait_image(frame,f'#matDetail .spGiftPerson:nth-child({n+1}) img')
+                    assert im.evaluate('(i)=>i.naturalWidth<=640&&i.naturalHeight<=640')
+                frame.locator('#matDialog button').first.click(timeout=10000)
+            print(name,'26 gift preference cards, character names, affinity and lightweight portraits OK',flush=True)
             navigate(frame,mobile,'리딤코드','navRedeem')
             frame.locator('#spRedeem').wait_for(state='visible',timeout=10000)
             print(name,'materials and redeem OK',flush=True)
