@@ -12,6 +12,8 @@ def serve(route):
         path=Path('index.html')
     elif url.startswith(ASSET_BASE):
         path=Path('perf-20261227')/urlsplit(url).path.split('/perf-20261227/',1)[1]
+    elif url=='https://raw.githubusercontent.com/NexForgeStudio0/silver-palace-data/main/perf-20261227/farm-data.json':
+        path=Path('perf-20261227/farm-data.json')
     else:
         return route.abort()
     if not path.is_file():return route.fulfill(status=404,body='Not found')
@@ -100,6 +102,39 @@ def main():
             navigate(frame,mobile,'리딤코드','navRedeem')
             frame.locator('#spRedeem').wait_for(state='visible',timeout=10000)
             print(name,'materials and redeem OK',flush=True)
+            assert not any('/farm-guide.js' in u for u in requested),'farm code loaded before navigation'
+            navigate(frame,mobile,'파밍 안내','navFarm')
+            farm=frame.locator('#spFarm')
+            farm.wait_for(state='visible',timeout=12000)
+            frame.locator('#spFarm[data-live-data="verified"]').wait_for(state='attached',timeout=12000)
+            assert frame.locator('.spFarmGroup').count()==5
+            assert frame.locator('.spFarmGroup[open]').count()==1
+            assert frame.locator('.spFarmCard').count()==3
+            assert farm.evaluate('(e)=>e.getBoundingClientRect().right<=document.documentElement.clientWidth+1')
+            frame.locator('.spFarmCard summary').first.click(timeout=10000)
+            frame.locator('.spFarmReward').filter(has_text='온스').first.click(timeout=10000)
+            assert farm.is_hidden()
+            assert frame.locator('#materials').is_visible()
+            assert frame.locator('#matDetail h1').inner_text()=='온스'
+            frame.locator('#matDialog button').first.click()
+            navigate(frame,mobile,'파밍 안내','navFarm')
+            frame.get_by_role('button',name='초기화',exact=True).click()
+            frame.get_by_role('searchbox',name='파밍 검색').fill('근원의 수정 책갈피')
+            assert '0개 챌린지' in frame.locator('#spFarm .spFarmNote').first.inner_text()
+            frame.get_by_role('combobox',name='난이도').select_option('2')
+            assert '1개 챌린지' in frame.locator('#spFarm .spFarmNote').first.inner_text()
+            assert '근원의 수정 책갈피' in frame.locator('.spFarmCard[open]').inner_text()
+            frame.get_by_role('button',name='초기화',exact=True).click()
+            frame.get_by_role('button',name='사건 회고',exact=True).click()
+            assert frame.locator('.spFarmCard').count()==2
+            frame.locator('.spFarmCard summary').first.click()
+            assert '주 3회' in frame.locator('.spFarmCard[open]').inner_text()
+            navigate(frame,mobile,'데이터 관리','navBackup')
+            navigate(frame,mobile,'캐릭터 도감','navArchive')
+            assert farm.is_hidden()
+            assert frame.locator('aside a.active').evaluate_all('(els)=>els.map(e=>e.id)')==['navArchive']
+            print(name,'farm lazy load, compact groups, search, stage rewards, links, validated data and menu selection OK',flush=True)
+
             assert page.url.startswith(BASE),page.url
             assert not errs,errs
             page.close()
