@@ -12,6 +12,8 @@ def serve(route):
         path=Path('index.html')
     elif url.startswith(ASSET_BASE):
         path=Path('perf-20261227')/urlsplit(url).path.split('/perf-20261227/',1)[1]
+    elif url=='https://raw.githubusercontent.com/NexForgeStudio0/silver-palace-data/main/data.json':
+        path=Path('data.json')
     elif url=='https://raw.githubusercontent.com/NexForgeStudio0/silver-palace-data/main/perf-20261227/farm-data.json':
         path=Path('perf-20261227/farm-data.json')
     else:
@@ -64,6 +66,15 @@ def main():
             frame.locator('#dashboard').wait_for(state='visible',timeout=15000)
             assert ASSET_BASE+'office.html' in requested, requested[-5:]
             wait_image(frame,'#dashboard .city')
+            # The public feed is served from the checkout, rather than always simulating a network failure.
+            navigate(frame,mobile,'소식 및 정보','navNews')
+            news_status=frame.locator('#newsColumn .newsTools span')
+            news_status.filter(has_text='자동 갱신 확인 ·').wait_for(timeout=15000)
+            official=json.loads(Path('data.json').read_text())
+            assert official['news']
+            for row in official['news'][:3]:
+                assert row[2] in frame.locator('#newsColumn').inner_text(),row
+            print(name,'validated public news feed and accurate update status OK',flush=True)
             navigate(frame,mobile,'캐릭터 도감','navArchive')
             cards=frame.locator('#charGrid .portrait img')
             assert cards.count()==21
