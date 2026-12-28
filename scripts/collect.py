@@ -8,7 +8,7 @@ from pathlib import Path
 LIST_URL = "https://silverpalace.elementagames.com/ko-kr/news"
 DETAIL = re.compile(r"https://silverpalace\.elementagames\.com/ko-kr/newsDetail\?id=\d+$")
 VALID_CATEGORIES = {"공지", "업데이트", "점검", "오류 수정", "보상", "개발자 소식"}
-BROWSER_TIMEOUT = 25000
+BROWSER_TIMEOUT = 45000
 
 def normalized(value):
     return " ".join(value.split())
@@ -63,13 +63,13 @@ def merge_news(data, collected):
         raise ValueError("Feed exceeds site limit")
     return {**data,"news":result}
 
-def collect(official_hints=None):
+def collect_once(official_hints=None):
     from playwright.sync_api import sync_playwright
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
         context = browser.new_context(locale="ko-KR")
-        # The public listing renders in JavaScript; news metadata does not require media.
-        context.route("**/*", lambda route: route.abort() if route.request.resource_type in ("image","media","font") else route.continue_())
+        # Let the public page load its usual assets. Its initial animation can
+        # otherwise remain over the news cards and intercept normal clicks.
         page = context.new_page()
         page.set_default_timeout(BROWSER_TIMEOUT)
         def listing():
@@ -105,6 +105,23 @@ def collect(official_hints=None):
             print("Verified:",output[-1][1],output[-1][2],output[-1][4])
         browser.close()
         return output
+
+def collect(official_hints=None):
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    # Retry a transient load/navigation failure once with a fresh browser.
+    # Partial results and hints are discarded, and persistent failures remain visible.
+    for attempt in range(2):
+        hints = {} if official_hints is not None else None
+        try:
+            rows = collect_once(hints)
+        except PlaywrightTimeout:
+            if attempt:
+                raise
+            print("Official page load timed out; retrying once with a fresh browser", flush=True)
+            continue
+        if official_hints is not None:
+            official_hints.update(hints)
+        return rows
 
 def main():
     path = Path("data.json")
