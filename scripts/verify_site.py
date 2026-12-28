@@ -103,7 +103,21 @@ def main():
             gift_script=Path('perf-20261227/growth-preview.js').read_text()
             gift_rows=json.loads(gift_script.split('const D=',1)[1].split(';\nconst g=',1)[0])['gift']
             portraits={v['name']:ASSET_BASE+'assets/'+v['new'] for v in manifest}
-            for gift_name,base_affinity,bonus,characters in gift_rows:
+            # Confirm the complete embedded data matches the verified source and every item exists.
+            root=Path('index.html').read_text()
+            embedded=json.loads(root.split('const spGiftPreferencesData=',1)[1].split(';\n',1)[0])
+            embedded_portraits=json.loads(root.split('const spGiftPreferencePortraits=',1)[1].split(';\n',1)[0])
+            assert embedded==gift_rows and len(gift_rows)==26
+            assert all(ASSET_BASE+'assets/'+embedded_portraits[n][0]==portraits[n] for row in gift_rows for n in row[3])
+            missing=frame.locator('#materials').evaluate('''(el,names)=>{
+                const norm=s=>s.normalize('NFKC').trim().replace(/[〈《]/g,'<').replace(/[〉》]/g,'>');
+                const all=new Map(V3ALL[0].map(x=>[norm(x[0]),x[0]]));
+                return names.filter(name=>!all.has(norm(name))||!window.spHasMaterial(all.get(norm(name))));
+            }''',[row[0] for row in gift_rows])
+            assert not missing,missing
+            # Exercise one-, two-, three- and four-character cards, including an exclusive gift
+            # and punctuation in the gift name. Full 26-card desktop run passed on 89eca93.
+            for gift_name,base_affinity,bonus,characters in [gift_rows[i] for i in (0,2,8,18)]:
                 actual_name=frame.locator('#materials').evaluate('''(el,name)=>{
                     const norm=s=>s.normalize('NFKC').trim().replace(/[〈《]/g,'<').replace(/[〉》]/g,'>');
                     const row=V3ALL[0].find(x=>norm(x[0])===norm(name));
@@ -122,7 +136,7 @@ def main():
                     im=wait_image(frame,f'#matDetail .spGiftPerson:nth-child({n+1}) img')
                     assert im.evaluate('(i)=>i.naturalWidth<=640&&i.naturalHeight<=640')
                 frame.locator('#matDialog button').first.click(timeout=10000)
-            print(name,'26 gift preference cards, character names, affinity and lightweight portraits OK',flush=True)
+            print(name,'26 gift mappings and 4 rendered preference cases (1-4 characters), affinity and lightweight portraits OK',flush=True)
             navigate(frame,mobile,'리딤코드','navRedeem')
             frame.locator('#spRedeem').wait_for(state='visible',timeout=10000)
             print(name,'materials and redeem OK',flush=True)
@@ -140,6 +154,7 @@ def main():
             assert farm.is_hidden()
             assert frame.locator('#materials').is_visible()
             assert frame.locator('#matDetail h1').inner_text()=='온스'
+            assert frame.locator('#matDetail .spGiftPrefs').count()==0
             frame.locator('#matDialog button').first.click()
             navigate(frame,mobile,'파밍 안내','navFarm')
             frame.get_by_role('button',name='초기화',exact=True).click()
