@@ -6,6 +6,27 @@ if(!host||host.dataset.ready==='true')return;
 const $=id=>document.getElementById(id);
 const groups=['일상 준비','잠재 능력 탐색','수법 축적','장비 재정비','사건 회고'];
 const stages=['I','II','III','IV','V','VI'];
+// Curated locations verified against Tooltip.gg's Korean challenge and map pages.
+// Kept separate from automatically refreshed challenge rewards so a partial DB update cannot erase them.
+const EQUIPMENT_LOCATIONS={
+ '늑대왕의 사냥':['펠릭스구','20401'],
+ '감독관의 통제':['초소구','20402'],
+ '불량아들의 소동':['교회 남쪽 구역','20403'],
+ '볼더의 맹공':['금융구','20404'],
+ '이국의 도전':['메도우구','20405'],
+ '기사의 결투':['교회 북쪽 구역','20406'],
+ '질주하는 등불':['브릿지헤드구','20407'],
+ '도주범의 계략':['교회 북쪽 구역','20408']
+};
+const HOTEL_SOURCE='https://spcompanion.com/ko/guides/how-to-get-epiphanies/';
+const HOTEL_REGION='리버사이드구 · 모르그 거리';
+const HOTEL_GROUPS=[
+ {name:'찬란한 세월',stage:'IV–VI',books:['모르그 거리 참사','무인도 생존기','아첨과 진심','신데렐라','빨간 구두','은 속의 검','마지막 잎새']},
+ {name:'속삭임과 비화',stage:'III–V',books:['안녕, 기사의 시대','죽은 자의 귀환','메도우구의 이발사','일어나 보니 벌레','소년의 번뇌','비열한 자의 왕관','다이아몬드 목걸이']},
+ {name:'모던 에이지',stage:'III–V',books:['쇠락한 저택의 몰락','성기사의 노래','마견의 저주','죽음이 우리를 갈라놓을 때까지','벼락의 일격','말단 관리의 죽음','사랑하는 이를 죽여라']},
+ {name:'단계별 계획 보상',books:['성난 바다의 흰 그림자','되살아난 괴물','통행의 대가','신부와 빵 도둑'],notes:['1단계','2단계','세부 단계 미확인','세부 단계 미확인']},
+ {name:'획득처 미확인',books:['암굴왕의 복수','피맺힌 원한','인간 비극','죽음을 부르는 어깨'],notes:['검증 중','검증 중','검증 중','검증 중']}
+];
 const mk=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e};
 const itemMap=new Map((typeof V3ALL!=='undefined'&&Array.isArray(V3ALL[0])?V3ALL[0]:[]).map(x=>[x[0],x]));
 const normalize=s=>String(s??'').normalize('NFKC').toLowerCase().replace(/[\s<>〈〉《》]/g,'');
@@ -51,11 +72,23 @@ const css=mk('style');css.textContent=`
 #spFarm .spFarmReward b{font-size:12px;color:#dec284;flex:none;white-space:nowrap}
 #spFarm .spFarmNote{font-size:12px;color:#b5c1d2;line-height:1.6}
 #spFarm .spFarmSource{font-size:12px;color:#d8bd87;text-decoration:underline}
+#spFarm .spFarmLocation{display:grid;gap:5px;border:1px solid #62573e;border-radius:6px;background:#202d43;padding:10px;font-size:12px;line-height:1.5;color:#ead9b6}
+#spFarm .spFarmMap{display:inline-block;justify-self:start;color:#e6cd97;text-decoration:underline;padding:5px 0;font-weight:700}
+#spFarm .spFarmLocation p,#spFarm .spFarmHotelBody p{margin:0}
+#spFarm .spFarmHotel{border:1px solid #62573e;background:#202d43;border-radius:9px;margin:0 0 10px;overflow:hidden}
+#spFarm .spFarmHotel>summary{font-weight:700;color:#ead9b6}
+#spFarm .spFarmHotelBody{display:grid;gap:9px;padding:0 10px 10px}
+#spFarm .spFarmHotelGroup{border:1px solid #4c5b72;border-radius:7px;background:#182538;min-width:0}
+#spFarm .spFarmBooks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:5px;padding:0 9px 9px}
+#spFarm .spFarmBook{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px;border:1px solid #48566c;background:#24334a;color:#e8d9bb;border-radius:5px;font-size:13px;min-width:0}
+#spFarm .spFarmBook small{flex:none;font-size:11px;color:#dec284}
+#spFarm .spFarmHotel a:focus-visible,#spFarm .spFarmMap:focus-visible{outline:2px solid #e1c58b}
+
 @media(max-width:800px){#spFarm .spFarmGrid{grid-template-columns:minmax(0,1fr)}#spFarm summary{padding:10px}#spFarm .spFarmFilters button{padding:7px 9px}}
 `;document.head.append(css);
 const heading=mk('header'),head=mk('div');head.append(mk('h2','','파밍 안내'));heading.append(head);
 const top=mk('div','spFarmTop'),filters=mk('div','spFarmFilters'),controls=mk('div','spFarmControls'),search=mk('input'),level=mk('select'),clear=mk('button','','초기화'),summary=mk('small','spFarmNote'),list=mk('div');
-search.type='search';search.placeholder='챌린지, 장비, 재료 검색';search.setAttribute('aria-label','파밍 검색');
+search.type='search';search.placeholder='챌린지, 장비, 깨달음, 재료, 지역 검색';search.setAttribute('aria-label','파밍 검색');
 level.setAttribute('aria-label','난이도');stages.forEach((s,i)=>{const o=mk('option','',s+' 단계');o.value=String(i);level.append(o)});
 clear.type='button';summary.setAttribute('aria-live','polite');
 controls.append(search,level,clear);top.append(filters,controls,summary);
@@ -64,11 +97,64 @@ const note=mk('p','spFarmNote','팬 DB 기준 · 정해진 드롭 수량이 없�
 host.replaceChildren(heading,top,list,note,source);
 let cat='전체';const openGroups=new Set([groups[0]]),openCards=new Set();
 const valid=(f,l)=>f.rows.slice(1).filter(r=>r[0]!=='적 레벨'&&r[l+1]&&r[l+1]!=='–');
+function extLink(label,href,cls='spFarmSource'){
+ const a=mk('a',cls,label);a.href=href;a.target='_blank';a.rel='noopener noreferrer';return a
+}
+function locationBlock(f){
+ const loc=EQUIPMENT_LOCATIONS[f.name],box=mk('div','spFarmLocation');
+ box.append(mk('strong','',loc?'위치 · '+loc[0]:'지도 위치 미확인'),
+  mk('p','spFarmNote','F2 → 어젠다 → 챌린지 → 장비 재정비 → '+f.name),
+  mk('p','spFarmNote','해금: 자아 극복·1 완료 및 위기 등급 2 달성. 탐정 사무소 다락방의 거울에서 해금 의뢰 진행. 이후 어젠다에서 도전 장소 추적.'));
+ if(loc)box.append(extLink('지도에서 실제 입구 보기','https://tooltip.gg/ko/silver-palace/map/#p=gauntlet-'+loc[1],'spFarmMap'));
+ return box
+}
+function hotelMatches(q){
+ return HOTEL_GROUPS.map(g=>{
+  const byGroup=!q||normalize('깨달음').includes(q)||normalize('힐베르트 호텔').includes(q)||normalize(HOTEL_REGION).includes(q)||normalize(g.name).includes(q);
+  return {...g,books:g.books.map((name,i)=>({name,note:g.notes?.[i]})).filter(b=>byGroup||normalize(b.name).includes(q))};
+ }).filter(g=>g.books.length)
+}
+let hotelOpen=false;const openHotelGroups=new Set();
+function renderHotel(matched,q){
+ const section=mk('details','spFarmHotel'),ss=mk('summary');
+ ss.append(mk('span','','깨달음 획득처'),mk('span','spFarmCount',matched.reduce((n,g)=>n+g.books.length,0)+'종'));
+ section.append(ss);section.open=!!q||cat==='깨달음'||hotelOpen;
+ const content=mk('div','spFarmHotelBody');section.append(content);
+ function build(){
+  if(content.childElementCount)return;
+  const where=mk('div','spFarmLocation');
+  where.append(mk('strong','','힐베르트 호텔 진입 위치 · '+HOTEL_REGION),
+   mk('p','spFarmNote','입장: 탐정 사무소 입구의 초대장 → 메이드와 대화 → 마차 탑승. 의뢰 → 사업 확장 → 힐베르트 호텔에서 추적.'),
+   mk('p','spFarmNote','해금: 잿더미 신데렐라 제3막 제2절 「신뢰」 완료. 찬란한 세월 I 완료 후 나머지 경로가 열리며, 선행 난이도를 클리어해야 다음 단계에 도전할 수 있습니다.'),
+   mk('p','spFarmNote','5성 지정 보상: 명성 40 · 위기 등급 4(자아 극복·3). 투숙 지원에서 책 두 권을 지정한 뒤 스위트룸을 완료하고 상자를 열면 기력 60당 그중 한 권을 획득합니다. 아래 난이도는 지정 보상 가능 구간이며 상단 챌린지 난이도와 별개입니다.'),
+   extLink('호텔 입장 안내','https://spcompanion.com/ko/guides/hilberts-hotel/'),extLink('깨달음 보상 출처',HOTEL_SOURCE));
+  content.append(where);
+  for(const g of matched){
+   const details=mk('details','spFarmHotelGroup'),title=mk('summary'),label=mk('span','spFarmTitle');
+   label.append(mk('strong','',g.name));
+   if(g.stage)label.append(mk('small','','힐베르트 호텔 · '+g.stage+' 단계'));
+   title.append(label,mk('span','spFarmCount',g.books.length+'종'));details.append(title);
+   details.open=!!q||openHotelGroups.has(g.name);
+   details.addEventListener('toggle',()=>{if(!q){if(details.open)openHotelGroups.add(g.name);else openHotelGroups.delete(g.name)}});
+   const grid=mk('div','spFarmBooks');
+   for(const b of g.books){
+    const item=mk('div','spFarmBook');
+    item.append(mk('span','',b.name),mk('small','',b.note||'5성 지정 가능'));
+    grid.append(item)
+   }
+   details.append(grid);content.append(details)
+  }
+ }
+ section.addEventListener('toggle',()=>{if(section.open)build();if(!q&&cat==='전체')hotelOpen=section.open});
+ if(section.open)build();return section
+}
 function render(){
  const q=normalize(search.value),l=Number(level.value||0);
- const available=DATA.filter(f=>(cat==='전체'||f.group===cat)&&(!q||[f.name,f.group,...valid(f,l).map(r=>r[0])].some(n=>normalize(n).includes(q))));
+ const available=DATA.filter(f=>(cat==='전체'||f.group===cat)&&(!q||[f.name,f.group,EQUIPMENT_LOCATIONS[f.name]?.[0],...valid(f,l).map(r=>r[0])].some(n=>normalize(n).includes(q))));
+ const hotel=(cat==='전체'||cat==='깨달음')?hotelMatches(q):[];
  for(const b of filters.children)b.setAttribute('aria-pressed',String(b.dataset.cat===cat));
- summary.textContent=available.length+'개 챌린지 · '+stages[l]+' 단계';
+ summary.textContent=(cat==='깨달음'?'깨달음 '+hotel.reduce((n,g)=>n+g.books.length,0)+'종':available.length+'개 챌린지 · '+stages[l]+' 단계'+(q&&hotel.length?' · 깨달음 '+hotel.reduce((n,g)=>n+g.books.length,0)+'종':''));
+ level.disabled=cat==='깨달음';
  list.replaceChildren();
  for(const group of groups){
   const matched=available.filter(f=>f.group===group);if(!matched.length)continue;
@@ -80,9 +166,10 @@ function render(){
     const card=mk('details','spFarmCard'),ss=mk('summary'),title=mk('span','spFarmTitle');
     const stage=(f.rows[0]?.[l+1]||'').replace(/^(I+V?|VI?)(Lv)/,'$1 · $2'),enemy=f.rows.find(r=>r[0]==='적 레벨')?.[l+1];
     title.append(mk('strong','',f.name),mk('small','',stage+(enemy?' · 적 Lv. '+enemy:'')));
+    if(f.group==='장비 재정비')title.append(mk('small','','위치 · '+(EQUIPMENT_LOCATIONS[f.name]?.[0]||'미확인')));
     ss.append(title,mk('span','spFarmCost','기력 '+f.cost));card.append(ss);
     const body=mk('div','spFarmRewards');card.append(body);
-    const paint=()=>{if(body.childElementCount)return;if(f.limit)body.append(mk('p','spFarmNote',f.limit));for(const r of valid(f,l))body.append(row(r[0],r[l+1]));};
+    const paint=()=>{if(body.childElementCount)return;if(f.group==='장비 재정비')body.append(locationBlock(f));if(f.limit)body.append(mk('p','spFarmNote',f.limit));for(const r of valid(f,l))body.append(row(r[0],r[l+1]));};
     card.open=!!q||openCards.has(f.name);
     card.addEventListener('toggle',()=>{if(card.open){paint();if(!q)openCards.add(f.name)}else if(!q)openCards.delete(f.name)});
     if(card.open)paint();grid.append(card)
@@ -90,10 +177,11 @@ function render(){
   }
   section.addEventListener('toggle',()=>{if(section.open)build()});if(section.open)build();list.append(section)
  }
- if(!available.length)list.append(mk('p','spFarmNote','선택한 분류와 난이도에서 검색 결과가 없습니다. 다른 난이도를 선택하거나 검색어를 지워 보세요.'));
+ if(hotel.length)list.append(renderHotel(hotel,q));
+ if(!available.length&&!hotel.length)list.append(mk('p','spFarmNote','선택한 분류와 난이도에서 검색 결과가 없습니다. 다른 난이도를 선택하거나 검색어를 지워 보세요.'));
 }
-for(const n of ['전체',...groups]){const b=mk('button','',n);b.type='button';b.dataset.cat=n;b.onclick=()=>{cat=n;render()};filters.append(b)}
-search.addEventListener('input',render);level.addEventListener('change',render);clear.onclick=()=>{cat='전체';search.value='';level.value='0';openGroups.clear();openGroups.add(groups[0]);openCards.clear();render()};
+for(const n of ['전체',...groups,'깨달음']){const b=mk('button','',n);b.type='button';b.dataset.cat=n;b.onclick=()=>{cat=n;render()};filters.append(b)}
+search.addEventListener('input',render);level.addEventListener('change',render);clear.onclick=()=>{cat='전체';search.value='';level.value='0';openGroups.clear();openGroups.add(groups[0]);openCards.clear();hotelOpen=false;openHotelGroups.clear();render()};
 host.dataset.ready='true';render();
 // Render embedded last-known-good data immediately; update only after validation.
 const sourceURL='https://raw.githubusercontent.com/NexForgeStudio0/silver-palace-data/main/perf-20261227/farm-data.json';

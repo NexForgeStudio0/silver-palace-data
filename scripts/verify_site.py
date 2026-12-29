@@ -202,6 +202,37 @@ def main():
             assert '1개 챌린지' in frame.locator('#spFarm .spFarmNote').first.inner_text()
             assert '근원의 수정 책갈피' in frame.locator('.spFarmCard[open]').inner_text()
             frame.get_by_role('button',name='초기화',exact=True).click()
+            # Equipment entrance locations are searchable and point to verified map pins.
+            search=frame.get_by_role('searchbox',name='파밍 검색')
+            search.fill('왕권신수설')
+            boulder=frame.locator('.spFarmCard[open]')
+            assert boulder.count()==1
+            assert '금융구' in boulder.inner_text() and '볼더의 맹공' in boulder.inner_text()
+            assert boulder.locator('a.spFarmMap').get_attribute('href')=='https://tooltip.gg/ko/silver-palace/map/#p=gauntlet-20404'
+            search.fill('금융구')
+            assert frame.locator('.spFarmCard[open]').count()==1
+            frame.get_by_role('button',name='초기화',exact=True).click()
+            frame.get_by_role('button',name='장비 재정비',exact=True).click()
+            assert frame.locator('.spFarmCard').count()==8
+            assert frame.locator('.spFarmCard .spFarmTitle small:last-child').count()==8
+            for card in frame.locator('.spFarmCard').all():
+                card.locator('summary').click()
+            assert len(set(frame.locator('a.spFarmMap').evaluate_all('(els)=>els.map(a=>a.href)')))==8
+            frame.get_by_role('button',name='초기화',exact=True).click()
+            search.fill('모르그 거리 참사')
+            assert '찬란한 세월' in frame.locator('.spFarmHotel').inner_text()
+            assert 'IV–VI' in frame.locator('.spFarmHotel').inner_text()
+            assert '리버사이드구' in frame.locator('.spFarmHotel').inner_text()
+            search.fill('피맺힌 원한')
+            assert '획득처 미확인' in frame.locator('.spFarmHotel').inner_text()
+            assert frame.locator('.spFarmHotel .spFarmBook').count()==1
+            frame.get_by_role('button',name='초기화',exact=True).click()
+            frame.get_by_role('button',name='깨달음',exact=True).click()
+            assert frame.locator('.spFarmHotelGroup').count()==5
+            assert frame.get_by_role('combobox',name='난이도').is_disabled()
+            assert frame.locator('.spFarmHotel .spFarmBook').count()==29
+            check_farm_width()
+            frame.get_by_role('button',name='초기화',exact=True).click()
             frame.get_by_role('button',name='사건 회고',exact=True).click()
             assert frame.locator('.spFarmCard').count()==2
             frame.locator('.spFarmCard summary').first.click()
