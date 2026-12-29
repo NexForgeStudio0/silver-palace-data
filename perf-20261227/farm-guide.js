@@ -24,7 +24,7 @@ const HOTEL_GROUPS=[
  {name:'찬란한 세월',stage:'IV–VI',books:['모르그 거리 참사','무인도 생존기','아첨과 진심','신데렐라','빨간 구두','은 속의 검','마지막 잎새']},
  {name:'속삭임과 비화',stage:'III–V',books:['안녕, 기사의 시대','죽은 자의 귀환','메도우구의 이발사','일어나 보니 벌레','소년의 번뇌','비열한 자의 왕관','다이아몬드 목걸이']},
  {name:'모던 에이지',stage:'III–V',books:['쇠락한 저택의 몰락','성기사의 노래','마견의 저주','죽음이 우리를 갈라놓을 때까지','벼락의 일격','말단 관리의 죽음','사랑하는 이를 죽여라']},
- {name:'단계별 계획 보상',books:['성난 바다의 흰 그림자','되살아난 괴물','통행의 대가','신부와 빵 도둑'],notes:['1단계','2단계','세부 단계 미확인','세부 단계 미확인']},
+ {name:'단계별 계획 보상',books:['성난 바다의 흰 그림자','되살아난 괴물','통행의 대가','신부와 빵 도둑'],notes:['1단계 1★ · 3단계 2★','2단계 1★ · 4단계 2★','5단계 2★','6단계 2★']},
  {name:'획득처 미확인',books:['암굴왕의 복수','피맺힌 원한','인간 비극','죽음을 부르는 어깨'],notes:['검증 중','검증 중','검증 중','검증 중']}
 ];
 const mk=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e};
@@ -81,7 +81,7 @@ const css=mk('style');css.textContent=`
 #spFarm .spFarmHotelGroup{border:1px solid #4c5b72;border-radius:7px;background:#182538;min-width:0}
 #spFarm .spFarmBooks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:5px;padding:0 9px 9px}
 #spFarm .spFarmBook{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px;border:1px solid #48566c;background:#24334a;color:#e8d9bb;border-radius:5px;font-size:13px;min-width:0}
-#spFarm .spFarmBook small{flex:none;font-size:11px;color:#dec284}
+#spFarm .spFarmBook small{max-width:50%;flex:0 1 auto;text-align:right;font-size:11px;color:#dec284}
 #spFarm .spFarmHotel a:focus-visible,#spFarm .spFarmMap:focus-visible{outline:2px solid #e1c58b}
 
 @media(max-width:800px){#spFarm .spFarmGrid{grid-template-columns:minmax(0,1fr)}#spFarm summary{padding:10px}#spFarm .spFarmFilters button{padding:7px 9px}}
@@ -105,6 +105,7 @@ function locationBlock(f){
  box.append(mk('strong','',loc?'위치 · '+loc[0]:'지도 위치 미확인'),
   mk('p','spFarmNote','F2 → 어젠다 → 챌린지 → 장비 재정비 → '+f.name),
   mk('p','spFarmNote','해금: 자아 극복·1 완료 및 위기 등급 2 달성. 탐정 사무소 다락방의 거울에서 해금 의뢰 진행. 이후 어젠다에서 도전 장소 추적.'));
+ if(f.name==='볼더의 맹공')box.append(mk('p','spFarmNote','상대: 무기 밀반입자·브론즈 핑거'));
  if(loc)box.append(extLink('지도에서 실제 입구 보기','https://tooltip.gg/ko/silver-palace/map/#p=gauntlet-'+loc[1],'spFarmMap'));
  return box
 }
@@ -127,7 +128,7 @@ function renderHotel(matched,q){
    mk('p','spFarmNote','입장: 탐정 사무소 입구의 초대장 → 메이드와 대화 → 마차 탑승. 의뢰 → 사업 확장 → 힐베르트 호텔에서 추적.'),
    mk('p','spFarmNote','해금: 잿더미 신데렐라 제3막 제2절 「신뢰」 완료. 찬란한 세월 I 완료 후 나머지 경로가 열리며, 선행 난이도를 클리어해야 다음 단계에 도전할 수 있습니다.'),
    mk('p','spFarmNote','5성 지정 보상: 명성 40 · 위기 등급 4(자아 극복·3). 투숙 지원에서 책 두 권을 지정한 뒤 스위트룸을 완료하고 상자를 열면 기력 60당 그중 한 권을 획득합니다. 아래 난이도는 지정 보상 가능 구간이며 상단 챌린지 난이도와 별개입니다.'),
-   extLink('호텔 입장 안내','https://spcompanion.com/ko/guides/hilberts-hotel/'),extLink('깨달음 보상 출처',HOTEL_SOURCE));
+   extLink('호텔 입장 안내','https://spcompanion.com/ko/guides/hilberts-hotel/'),extLink('깨달음 보상 출처',HOTEL_SOURCE),extLink('단계별 계획 보상 출처','https://tooltip.gg/ko/silver-palace/guides/epiphanies/'));
   content.append(where);
   for(const g of matched){
    const details=mk('details','spFarmHotelGroup'),title=mk('summary'),label=mk('span','spFarmTitle');
@@ -166,7 +167,7 @@ function render(){
     const card=mk('details','spFarmCard'),ss=mk('summary'),title=mk('span','spFarmTitle');
     const stage=(f.rows[0]?.[l+1]||'').replace(/^(I+V?|VI?)(Lv)/,'$1 · $2'),enemy=f.rows.find(r=>r[0]==='적 레벨')?.[l+1];
     title.append(mk('strong','',f.name),mk('small','',stage+(enemy?' · 적 Lv. '+enemy:'')));
-    if(f.group==='장비 재정비')title.append(mk('small','','위치 · '+(EQUIPMENT_LOCATIONS[f.name]?.[0]||'미확인')));
+    if(f.group==='장비 재정비')title.append(mk('small','','위치 · '+(EQUIPMENT_LOCATIONS[f.name]?.[0]||'미확인')+(f.name==='볼더의 맹공'?' · 브론즈 핑거':'')));
     ss.append(title,mk('span','spFarmCost','기력 '+f.cost));card.append(ss);
     const body=mk('div','spFarmRewards');card.append(body);
     const paint=()=>{if(body.childElementCount)return;if(f.group==='장비 재정비')body.append(locationBlock(f));if(f.limit)body.append(mk('p','spFarmNote',f.limit));for(const r of valid(f,l))body.append(row(r[0],r[l+1]));};

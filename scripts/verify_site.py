@@ -231,6 +231,7 @@ def main():
             assert frame.locator('.spFarmHotelGroup').count()==5
             assert frame.get_by_role('combobox',name='난이도').is_disabled()
             assert frame.locator('.spFarmHotel .spFarmBook').count()==29
+            assert '5단계 2★' in frame.locator('.spFarmHotel .spFarmBook').filter(has_text='통행의 대가').text_content()
             check_farm_width()
             frame.get_by_role('button',name='초기화',exact=True).click()
             frame.get_by_role('button',name='사건 회고',exact=True).click()
