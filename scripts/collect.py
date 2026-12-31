@@ -57,7 +57,12 @@ def merge_news(data, collected):
         raise ValueError("No verified official news or invalid news schema")
     by_id = {str(x[4]).split("id=")[-1]:x for x in data["news"]}
     for row in collected:
-        by_id[str(row[4]).split("id=")[-1]] = row
+        key = str(row[4]).split("id=")[-1]
+        previous = by_id.get(key)
+        # Metadata-only collection must not erase manually verified summaries.
+        if previous and not row[3] and previous[3]:
+            row = [*row[:3], previous[3], row[4]]
+        by_id[key] = row
     result = sorted(by_id.values(), key=lambda row:(row[1],row[4]), reverse=True)
     if len(result)>1000:
         raise ValueError("Feed exceeds site limit")

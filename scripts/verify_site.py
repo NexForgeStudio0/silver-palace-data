@@ -74,6 +74,29 @@ def main():
             assert official['news']
             for row in official['news'][:3]:
                 assert row[2] in frame.locator('#newsColumn').inner_text(),row
+            # Curated summaries are rendered as plain text in the matching official accordion.
+            for row in [x for x in official['news'] if x[3]]:
+                search=frame.get_by_role('searchbox',name='공지 검색')
+                search.fill(row[2])
+                item=frame.locator('#newsList details').filter(has_text=row[2]).first
+                item.locator('summary').click()
+                assert item.locator('.newsAccordionBody p').inner_text()==row[3]
+                search.fill('')
+            for title,url in official.get('eventSources',{}).items():
+                assert frame.locator('#officialNews').evaluate("""(el,title)=>{
+                  const row=window.spLiveEvents.data.find(x=>x[0]===title);
+                  return row?spEventLink(row):null
+                }""",title)==url
+            def check_issues(menu):
+                issues=[i for i in official.get('knownIssues',[]) if menu in i['menus']]
+                panel=frame.locator('#'+menu+' > .spKnownIssues')
+                if issues:
+                    panel.wait_for(state='visible')
+                    for issue in issues:
+                        assert issue['text'] in panel.inner_text()
+                        assert panel.locator('a[href="'+issue['source']+'"]').count()>=1
+                else:
+                    assert panel.count()==0
             print(name,'validated public news feed and accurate update status OK',flush=True)
             navigate(frame,mobile,'캐릭터 도감','navArchive')
             cards=frame.locator('#charGrid .portrait img')
@@ -94,6 +117,7 @@ def main():
             frame.locator('#closeChar').click(timeout=10000)
             print(name,'character and recommendations OK',flush=True)
             navigate(frame,mobile,'동기 도감','navMotive')
+            check_issues('motives')
             frame.locator('#mGrid .charCard button').first.click(timeout=15000)
             im=wait_image(frame,'#mDetail .detailPortrait[data-original-ready="1"]')
             src=im.get_attribute('src'); assert src.startswith(ASSET_BASE+'assets/'),src
@@ -106,6 +130,8 @@ def main():
                 assert im.evaluate('(i)=>i.naturalWidth===2560&&i.naturalHeight===1280')
                 print(name,'ascended artwork OK',im.get_attribute('src')[:100],flush=True)
             frame.locator('#mClose').click(timeout=10000)
+            navigate(frame,mobile,'육성 일지','navPlanner')
+            check_issues('planner')
             navigate(frame,mobile,'재료 도감','navMaterials')
             frame.locator('#matGrid .matCard').first.click(timeout=15000)
             frame.locator('#matDialog').wait_for(state='visible',timeout=10000)
@@ -165,6 +191,7 @@ def main():
             farm=frame.locator('#spFarm')
             farm.wait_for(state='visible',timeout=12000)
             frame.locator('#spFarm[data-live-data="verified"]').wait_for(state='attached',timeout=12000)
+            check_issues('spFarm')
             assert frame.locator('.spFarmGroup').count()==5
             assert frame.locator('.spFarmGroup[open]').count()==1
             assert frame.locator('.spFarmCard').count()==3
