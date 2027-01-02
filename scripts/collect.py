@@ -59,8 +59,9 @@ def merge_news(data, collected):
     for row in collected:
         key = str(row[4]).split("id=")[-1]
         previous = by_id.get(key)
-        # Metadata-only collection must not erase manually verified summaries.
-        if previous and not row[3] and previous[3]:
+        # Preserve a verified summary only for the same dated headline. The publisher
+        # reuses notice IDs for successive updates, so old summaries can become stale.
+        if previous and previous[1:3] == row[1:3] and not row[3] and previous[3]:
             row = [*row[:3], previous[3], row[4]]
         by_id[key] = row
     result = sorted(by_id.values(), key=lambda row:(row[1],row[4]), reverse=True)
