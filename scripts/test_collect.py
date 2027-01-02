@@ -24,6 +24,22 @@ class CollectTest(unittest.TestCase):
         self.assertEqual(row[3], "")
         newer = [*row[:3], "새 안내", url]
         self.assertEqual(merge_news(old, [newer])["news"][0], newer)
+    def test_reused_notice_id_does_not_carry_old_summary(self):
+        url = "https://silverpalace.elementagames.com/ko-kr/newsDetail?id=390"
+        old = {"news": [["오류 수정", "2026-12-31", "수정사항 및 최적화 안내-2026/12/31", "이전 보상 및 수정사항", url]],
+               "events": [["보상 유지"]], "codes": [["keep"]], "knownIssues": [{"id": "issue"}]}
+        row = ["오류 수정", "2027-01-02", "수정사항 및 최적화 안내-2027/01/02", "", url]
+        updated = merge_news(old, [row])
+        self.assertEqual(updated["news"], [row])
+        self.assertEqual(updated["events"], old["events"])
+        self.assertEqual(updated["codes"], old["codes"])
+        self.assertEqual(updated["knownIssues"], old["knownIssues"])
+        verified = [*row[:3], "새 공지 요약", url]
+        reviewed = merge_news(updated, [verified])
+        self.assertEqual(merge_news(reviewed, [row]), reviewed)
+        for changed in ([*row[:1], "2027-01-03", row[2], "", url],
+                        [*row[:2], "새 제목", "", url]):
+            self.assertEqual(merge_news(reviewed, [changed])["news"], [changed])
     def test_failure(self):
         with self.assertRaises(ValueError):
             merge_news({"news":[],"events":[],"codes":[]},[])
