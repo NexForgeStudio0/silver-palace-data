@@ -65,8 +65,15 @@ def parse_tooltip(body):
             if not key or not name or key in rewards:
                 raise ValueError('Unexpected Tooltip reward')
             rewards[key]=(name,qty(img.getparent().text_content()))
-        # A card without rewards is valid only when explicitly awaiting confirmation.
-        if not rewards and not re.search('보상 확인|Rewards to confirm',c.text_content(),re.I):
+        # The source can explicitly say rewards arrive by mail without item details.
+        # Only accept the exact sole placeholder inside the reward list, not arbitrary
+        # missing or malformed reward elements. Keep the reward facts unknown.
+        placeholders=c.xpath('.//ul[contains(@class,"sp-cr-rw")]/li')
+        mail_only=(len(placeholders)==1 and
+                   'sp-cr-tbc' in placeholders[0].get('class','').split() and
+                   clean(placeholders[0].text_content())=='보상은 우편으로 옵니다' and
+                   not placeholders[0].xpath('.//img'))
+        if not rewards and not mail_only and not re.search('보상 확인|Rewards to confirm',c.text_content(),re.I):
             raise ValueError('Tooltip reward layout changed')
         add_card(result,code,dict(status=status,deadline=meta.get('종료',meta.get('Ends','')),rewards=rewards,official=links))
     if not 1 <= len(result) <= 100:
