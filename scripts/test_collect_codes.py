@@ -47,4 +47,22 @@ class RedeemTests(unittest.TestCase):
         o='<section id="global"><article class="news-code is-live"><code>NEWCODE</code><ul aria-label="Rewards"><li><span><img src="/assets/items/sp-ounces.webp"><b>×20,000</b></span><span class="reward-name">Ounces</span></li></ul></article></section>'
         a=parse_tooltip(t.encode()); b=parse_owl(o.encode())
         self.assertEqual(merge_codes({'codes':[]},a,b)['codes'][0][4],[['온스',20000]])
+    def test_tooltip_mail_only_placeholder(self):
+        def card(reward):
+            return ('<section id="active"><li class="sp-cr" data-code="SILVERPALACESPB">'
+                    '<code>SILVERPALACESPB</code><p class="sp-cr-end">플레이어 제보: 만료됨</p>'
+                    '<ul class="sp-cr-rw">'+reward+'</ul></li></section>').encode()
+        marker='<li class="sp-cr-tbc">보상은 우편으로 옵니다</li>'
+        parsed=parse_tooltip(card(marker))
+        self.assertEqual(parsed['SILVERPALACESPB']['rewards'],{})
+        b={'SILVERPALACESPB':facts('ended')}
+        row=next(r for r in merge_codes({'codes':[]},parsed,b)['codes'] if r[0]=='SILVERPALACESPB')
+        self.assertEqual(row[4],[])
+        for malformed in ('', '<li>보상은 우편으로 옵니다</li>',
+                          '<li class="sp-cr-tbc">잘못된 구조</li>',
+                          marker+'<li>Unknown item</li>',
+                          '<li class="sp-cr-tbc"><img src="/missing.webp">보상은 우편으로 옵니다</li>'):
+            with self.subTest(malformed=malformed):
+                with self.assertRaisesRegex(ValueError,'Tooltip reward layout changed'):
+                    parse_tooltip(card(malformed))
 if __name__=='__main__':unittest.main()
